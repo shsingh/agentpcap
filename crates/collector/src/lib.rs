@@ -44,6 +44,14 @@ pub struct PipeSample {
     pub comm: [u8; 16],
     /// The first payload bytes of the write buffer.
     pub first_bytes: [u8; 256],
+    /// The in-probe fd face (issue #76, ADR-0011): the fd's pipefs
+    /// inode, read in-probe through the BTF offsets the tap publishes.
+    /// Zero when the fd names no pipefs inode or the walk faces face zero.
+    pub chan_inode: u64,
+    /// The fd's super-block s_magic (pipefs rides 0x50495045; ADR-0011).
+    pub fs_magic: u32,
+    /// Alignment pad: the wire const-locks 304 on both sides.
+    pub _pad: u32,
 }
 
 
@@ -542,7 +550,7 @@ pub fn resolve_pipe_identity(pid: u32) -> Option<String> {
     Some(format!("{base} {argv0}"))
 }
 
-const _: () = assert!(core::mem::size_of::<PipeSample>() == 288);
+const _: () = assert!(core::mem::size_of::<PipeSample>() == 304);
 
 /// The ring-pop face: one sample rides out COPIED, so the ring borrow
 /// ends at the call (issue #88's ringbuf leaf). An empty ring, or a

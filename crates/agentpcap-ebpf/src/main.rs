@@ -8,7 +8,8 @@
 #![no_main]
 
 use aya_ebpf::helpers::{
-    bpf_get_current_cgroup_id, bpf_get_current_pid_tgid, bpf_probe_read_user_buf,
+    bpf_get_current_cgroup_id, bpf_get_current_pid_tgid, bpf_get_current_task_btf,
+    bpf_probe_read_kernel_buf, bpf_probe_read_user_buf,
 };
 use aya_ebpf::macros::{map, tracepoint, uretprobe, uprobe};
 use aya_ebpf::maps::{Array, HashMap, LruHashMap, RingBuf};
@@ -29,9 +30,38 @@ pub struct PipeSample {
     /// kernel-side face, never a /proc read at the pop.
     comm: [u8; 16],
     first_bytes: [u8; 256],
+    /// The in-probe fd face (issue #76, ADR-0011): the fd's pipefs
+    /// inode read through task_struct -> files -> fdt -> fd -> file
+    /// -> f_inode with the offsets the tap publishes at boot. Zero
+    /// when the fd names no pipefs inode.
+    chan_inode: u64,
+    /// The fd's super-block s_magic (pipefs rides 0x50495045).
+    fs_magic: u32,
+    _pad: u32,
 }
 
-const _: () = assert!(core::mem::size_of::<PipeSample>() == 288);
+const _: () = assert!(core::mem::size_of::<PipeSample>() == 304);
+
+const PIPEFS_MAGIC: u64 = 0x50495045;
+
+/// One u64 kernel read through the byte-slice helper.
+#[inline]
+unsafe fn read_kernel_u64(base: *mut u8, at: u64, out: &mut u64) -> i32 {
+    let mut buf = [0u8; 8];
+    if bpf_probe_read_kernel_buf(base.wrapping_add(at as usize) as *const u8, &mut buf).is_err() {
+        return -1;
+    }
+    *out = u64::from_le_bytes(buf);
+    0
+}
+
+/// The BTF offsets the tap publishes at boot (issue #76): slots 0-7
+/// carry `task_struct.files`, `files_struct.fdt`, `fdtable.max_fds`
+/// (the array bound), `fdtable.fd`, `file.f_inode`, `inode.i_ino`,
+/// `inode.i_sb`, `super_block.s_magic` byte offsets. A zero slot
+/// degrades the face (the fields ride 0).
+#[map(name = "fd_walk")]
+static mut FD_WALK: Array<u32> = Array::with_max_entries(8, 0);
 
 const PAYLOAD_BYTES_CAP: u32 = 256;
 
@@ -124,6 +154,110 @@ fn ns_tgid() -> u32 {
     let mut info = BpfPidnsInfo { pid: 0, tgid: 0 };
     let rc = unsafe { ns_current_pid_tgid(dev, ino, &mut info as *mut BpfPidnsInfo) };
     if rc == 0 { info.tgid } else { unsafe { (bpf_get_current_pid_tgid() >> 32) as u32 } }
+}
+
+/// The in-probe fd face (issue #76, ADR-0011): read the writer's fd
+/// table in-kernel through the BTF offsets the tap publishes at boot,
+/// and answer the fd's pipefs inode + the super-block's s_magic when
+/// the fd names a pipefs file. Every face answers (0, 0) on a failed
+/// hop: the walk degrades, the samples ride the userspace faces
+/// unchanged (never a bent row).
+#[inline]
+fn pipe_fd_face(fd: u32) -> (u64, u32) {
+    unsafe {
+        let files_off = match FD_WALK.get(0) { Some(v) => *v as u32, None => 0 };
+        let fdt_off = match FD_WALK.get(1) { Some(v) => *v as u32, None => 0 };
+        let fd_tbl_off = match FD_WALK.get(2) { Some(v) => *v as u32, None => 0 };
+        let f_inode_off = match FD_WALK.get(3) { Some(v) => *v as u32, None => 0 };
+        let i_ino_off = match FD_WALK.get(4) { Some(v) => *v as u32, None => 0 };
+        let i_sb_off = match FD_WALK.get(5) { Some(v) => *v as u32, None => 0 };
+        let s_magic_off = match FD_WALK.get(6) { Some(v) => *v as u32, None => 0 };
+        let max_fds_off = match FD_WALK.get(7) { Some(v) => *v as u32, None => 0 };
+        // the max_fds offset legitimately rides byte 0 (fdtable's first
+        // member), so it never rides the zero-guard: the offset 0 face
+        // must not fail the walk closed (the btf receipt names max_fds=0)
+        if files_off == 0 || fdt_off == 0 || fd_tbl_off == 0 || f_inode_off == 0
+            || i_ino_off == 0 || i_sb_off == 0 || s_magic_off == 0
+        {
+            return (0, 0);
+        }
+        let task = bpf_get_current_task_btf();
+        if (task as *const u8 as usize) == 0 {
+            return (0, 0);
+        }
+        let mut files: u64 = 0;
+        if read_kernel_u64(task as *mut u8, files_off as u64, &mut files) != 0 {
+            return (0, 0);
+        }
+        if files == 0 {
+            return (0, 0);
+        }
+        let mut fdt: u64 = 0;
+        if read_kernel_u64(files as *mut u8, fdt_off as u64, &mut fdt) != 0 {
+            return (0, 0);
+        }
+        if fdt == 0 {
+            return (0, 0);
+        }
+        // fdtable.fd = `struct file **`: a u64 pointer at fd_tbl_off, then
+        // file pointers indexed by fd
+        let mut fd_base: u64 = 0;
+        if read_kernel_u64(fdt as *mut u8, fd_tbl_off as u64, &mut fd_base) != 0 {
+            return (0, 0);
+        }
+        if fd_base == 0 {
+            return (0, 0);
+        }
+        // the bound face (greptile PR#124): the syscall fires before the
+        // kernel rejects a bad fd, so `fd` is untrusted. Read the table's
+        // own max_fds and reject fd >= max_fds before the array index —
+        // the walk only ever reads inside the writer's own fd table.
+        let mut raw: u64 = 0;
+        if read_kernel_u64(fdt as *mut u8, max_fds_off as u64, &mut raw) != 0 {
+            return (0, 0);
+        }
+        // max_fds rides a 4-byte unsigned int: the u64 read carries the
+        // low half only into the bound — the high bytes are slab
+        // padding, never the count (the greptile fail-open face)
+        let max_fds = raw & 0xffff_ffff;
+        if max_fds == 0 || (fd as u64) >= max_fds {
+            return (0, 0);
+        }
+        let mut filep: u64 = 0;
+        if read_kernel_u64(fd_base as *mut u8, (fd as u64) * 8, &mut filep) != 0 {
+            return (0, 0);
+        }
+        if filep == 0 {
+            return (0, 0);
+        }
+        let mut inode: u64 = 0;
+        if read_kernel_u64(filep as *mut u8, f_inode_off as u64, &mut inode) != 0 {
+            return (0, 0);
+        }
+        if inode == 0 {
+            return (0, 0);
+        }
+        let mut sb: u64 = 0;
+        if read_kernel_u64(inode as *mut u8, i_sb_off as u64, &mut sb) != 0 {
+            return (0, 0);
+        }
+        if sb == 0 {
+            return (0, 0);
+        }
+        let mut magic: u64 = 0;
+        if read_kernel_u64(sb as *mut u8, s_magic_off as u64, &mut magic) != 0 {
+            return (0, 0);
+        }
+        let magic32 = (magic & 0xffff_ffff) as u32;
+        if magic32 != PIPEFS_MAGIC as u32 {
+            return (0, 0);
+        }
+        let mut ino: u64 = 0;
+        if read_kernel_u64(inode as *mut u8, i_ino_off as u64, &mut ino) != 0 {
+            return (0, 0);
+        }
+        (ino, magic32)
+    }
 }
 
 // The ADR-0003 capture filter, shared by the pipe and the socket taps:
@@ -311,16 +445,21 @@ pub fn agentpcap(mut ctx: TracePointContext) -> i64 {
     }
 
     unsafe {
+        let fd: u32 = match ctx.read_at::<u32>(16) {
+            Ok(v) => v,
+            Err(_) => return 0,
+        };
+        let (chan_inode, fs_magic) = pipe_fd_face(fd);
         let mut sample = PipeSample {
             pid: ns_tgid(),
             ppid: 0,
             len: take as u32,
-            fd: match ctx.read_at::<u32>(16) {
-                Ok(v) => v,
-                Err(_) => return 0,
-            },
+            fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
+            chan_inode,
+            fs_magic,
+            _pad: 0,
         };
         if take > 0 {
             if bpf_probe_read_user_buf(buf as *const u8, &mut sample.first_bytes[..take]).is_err() {
@@ -436,6 +575,9 @@ pub fn agentpcap_send_exit(mut ctx: TracePointContext) -> i64 {
             fd: saved.fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
+                    chan_inode: 0,
+            fs_magic: 0,
+            _pad: 0,
         };
         if bpf_probe_read_user_buf(saved.ubuf as *const u8, &mut sample.first_bytes[..take])
             .is_err()
@@ -574,6 +716,9 @@ pub fn agentpcap_recv_exit(mut ctx: TracePointContext) -> i64 {
             fd: saved.fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
+                    chan_inode: 0,
+            fs_magic: 0,
+            _pad: 0,
         };
         if bpf_probe_read_user_buf(saved.ubuf as *const u8, &mut sample.first_bytes[..take]).is_err()
         {
@@ -803,6 +948,9 @@ fn tls_collect(ret: i32, is_read: u32) -> i64 {
             fd: 0,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
+                    chan_inode: 0,
+            fs_magic: 0,
+            _pad: 0,
         };
         if bpf_probe_read_user_buf(buf, &mut sample.first_bytes[..take]).is_err() {
             if let Some(slot) = TLS_CANARY.get_ptr_mut(SLOT_READ_FAIL) {
