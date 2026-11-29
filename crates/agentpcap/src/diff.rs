@@ -63,9 +63,98 @@ pub fn drift(before_path: &std::path::Path, after_path: &std::path::Path) -> Res
             }
         }
     }
+    // The per-instance identity face (issue #92, ADR-0009): when the
+    // `peer_identity` face rides BOTH sets, the keys pair instances
+    // `instance:{host}@{server}:{peer_identity}` — pids change between
+    // captures, the identity does not. Sets without the face keep the
+    // C121/C122 keys (per-server when unambiguous, else the session id).
+    // The per-instance identity face (issue #92, ADR-0009): when pipe
+    // rows carry a `peer_identity` face, same-named sibling instances
+    // pair `instance:{host}@{server}:{peer_identity}` — pids change
+    // between captures, the identity does not. Per the review faces:
+    // the keying applies ONLY to a `(host, server)` group whose name
+    // repeats (sibling groups) AND only when every row of that group
+    // carries the face AND the identities are unique within each side
+    // per group — `exe`+`argv` is not unique per process, so an
+    // ambiguous group folds to session keys rather than silently
+    // hiding a sibling's drift. Singleton groups keep the C121
+    // per-server key; sets without the face keep the C121/C122 keys.
+    // Per the review faces, the face qualifies per group only when the
+    // name repeats (sibling group), every row of the group carries the
+    // face, and identities are unique within each side — an ambiguous
+    // group folds to session keys instead of hiding a sibling's drift.
+    fn side_groups(rows: &[Value]) -> std::collections::BTreeMap<String, Vec<String>> {
+        // Per the review faces the face qualifies per session, not per
+        // row: every session of the group rides exactly one identity,
+        // and the group's session identities stay distinct within the
+        // side — `exe`+`argv` is not unique per process, so an
+        // ambiguous session face folds the group to session keys
+        // instead of hiding a sibling's drift. One pass per side; both
+        // maps key by session id, so the work stays linear in the row
+        // count with no per-row session search.
+        let mut faces: std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>> =
+            std::collections::BTreeMap::new();
+        let mut group_sessions: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+            std::collections::BTreeMap::new();
+        for v in rows {
+            let host = v["host"].as_str().unwrap_or_default();
+            let server = v["server"].as_str().unwrap_or_default();
+            if server.is_empty() {
+                continue;
+            }
+            let g = format!("{host}@{server}");
+            let id = v["session_id"].as_str().unwrap_or_default();
+            group_sessions.entry(g.clone()).or_default().insert(id.to_string());
+            if let Some(identity) = v["peer_identity"].as_str() {
+                let entry = faces.entry(g).or_default();
+                entry
+                    .entry(id.to_string())
+                    .and_modify(|stored: &mut String| {
+                        if stored != identity {
+                            *stored = "\u{1}".to_string();
+                        }
+                    })
+                    .or_insert_with(|| identity.to_string());
+            }
+        }
+        let mut ids: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        for (g, entry) in faces {
+            let session_count = group_sessions.get(&g).map_or(0, |s| s.len());
+            let ambiguous = entry
+                .iter()
+                .any(|(_, i): (&String, &String)| {
+                    i.is_empty() || i.contains(char::from(1))
+                });
+            let mut d: Vec<&str> = entry.values().map(|s: &String| s.as_str()).collect();
+            d.sort_unstable();
+            d.dedup();
+            if entry.len() == session_count && d.len() == entry.len() && !ambiguous {
+                ids.insert(g, entry.into_values().collect());
+            }
+        }
+        ids
+    }
+    let before_groups = side_groups(&before);
+    let after_groups = side_groups(&after);
+    let instance_groups: std::collections::HashSet<String> = before_groups
+        .keys()
+        .filter(|g| {
+            duplicated.contains(*g) && after_groups.contains_key(*g)
+        })
+        .map(|g| g.to_string())
+        .collect();
     let key = |v: &Value| -> String {
         let host = v["host"].as_str().unwrap_or_default();
         let server = v["server"].as_str().unwrap_or_default();
+        let group = format!("{host}@{server}");
+        if !server.is_empty()
+            && instance_groups.contains(&group)
+        {
+            if let Some(identity) = v["peer_identity"].as_str() {
+                return format!("instance:{host}@{server}:{identity}");
+            }
+        }
         if !server.is_empty() && !duplicated.contains(&format!("{host}@{server}")) {
             // the per-server drift: the served name tracks across time
             format!("server:{host}@{server}")
