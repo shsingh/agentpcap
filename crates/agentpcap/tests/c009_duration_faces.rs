@@ -27,13 +27,23 @@ fn c009_the_bounded_window_ends_by_itself() {
     let dir = tempfile::tempdir().unwrap();
     let ledger = dir.path().join("c009-bounded.jsonl");
     let mut child = spawn_tap(&ledger, "1");
-    // one second plus the drain (the calibration face + the probe
-    // attach face + the drain's last poll ride the same window and the
-    // exit face posts ~1.5 s) — the wait bounds at 2.5 s so the
-    // boundary race never flakes the face; the assertion is the CLEAN
-    // exit, never the wall time
-    std::thread::sleep(Duration::from_millis(2500));
-    let st = child.try_wait().expect("the tap answers").expect("the tap exits");
+    // The face asserts the CLEAN EXIT, never the wall time: the tap's
+    // own measured window rides the one-second capture plus the
+    // calibration, probe-attach and drain faces (a bare `--duration 1`
+    // run posts about 2.3 s). The wait polls to a 12 s deadline — a
+    // duration that never ends still fails the face — because a fixed
+    // sleep flaked the cell under a loaded box (the tap's exit landed
+    // after the 2.5 s cut).
+    let deadline = std::time::Instant::now() + Duration::from_secs(12);
+    let mut status = None;
+    while std::time::Instant::now() < deadline {
+        if let Some(st) = child.try_wait().expect("the tap answers") {
+            status = Some(st);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let st = status.expect("the tap exits inside the 12 s deadline");
     // the exit face: the bounded tap exits SUCCESS — a startup failure
     // (a probe load error, an unopenable ledger) never passes this face
     assert!(
