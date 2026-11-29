@@ -51,6 +51,15 @@ pub fn sessions(ledger_path: &std::path::Path, actor: &str) -> Result<Vec<Value>
         if ts < obj["first_ts"].as_str().unwrap_or_default() {
             obj["first_ts"] = json!(ts);
         }
+        // the identity face is a per-record face, not a report-time
+        // lookup: the merged record's pid is the CLIENT writer's pid, so
+        // a report-time /proc stamp names the wrong process, and a
+        // remote ledger's pid collides with an unrelated local process.
+        // When a row already carries the wire face (the tap stamps the
+        // pipe's far-end server identity), the view mirrors it verbatim.
+        if rec["peer_identity"].is_string() {
+            obj.insert("peer_identity".to_string(), json!(rec["peer_identity"]));
+        }
         // the capability face: the session's established face wins over
         // per-record absence
         if rec["cap_fingerprint"].is_string() {
