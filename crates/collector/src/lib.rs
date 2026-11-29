@@ -6,6 +6,8 @@
 //! section 5: the wire format and the verdict decision for one sample,
 //! and section 6: the classification.
 
+pub mod btf;
+
 /// The record verdict for one captured pipe sample, per spec section 6.
 ///
 /// The build carries the three first-verdict forms only. The `a2a` verdict
