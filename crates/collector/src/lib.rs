@@ -512,6 +512,34 @@ pub fn resolve_parent(pid: u32, cache: &mut ParentCache, ttl: Duration) -> u32 {
     ppid
 }
 
+/// Resolve the pipe's far-end identity face (issue #92, ADR-0009): the
+/// SERVER process's `exe` + `argv` at the pipe's far end. PIDs change
+/// between captures; `exe` + `argv` does not — the per-instance drift
+/// pairing keys through this face when both sides resolve it. The face
+/// rides the existing `/proc` machinery; the in-probe face stays parked
+/// (issue #76). A process that has exited answers None (the identity
+/// face is best-effort; sessions without it keep the C121/C122 keys).
+pub fn resolve_pipe_identity(pid: u32) -> Option<String> {
+    let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
+        .ok()?
+        .to_string_lossy()
+        .to_string();
+    let argv = std::fs::read_to_string(format!("/proc/{pid}/cmdline")).ok()?;
+    let argv0 = argv
+        .split('\0')
+        .find(|a| !a.is_empty())
+        .map(|a| a.to_string())?;
+    if argv0.is_empty() {
+        return None;
+    }
+    // The review face: a full argv prints credentials into a report face.
+    // The identity rides the command basename + argv0 only — both stay
+    // stable across captures (flags, not flag arguments) and carry no
+    // secret-bearing material.
+    let base = exe.rsplit('/').next().unwrap_or(&exe);
+    Some(format!("{base} {argv0}"))
+}
+
 const _: () = assert!(core::mem::size_of::<PipeSample>() == 288);
 
 /// The ring-pop face: one sample rides out COPIED, so the ring borrow
