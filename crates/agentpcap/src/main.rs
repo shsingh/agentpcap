@@ -305,6 +305,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             return ExitCode::FAILURE;
         }
     };
+
     if let Err(e) = prog
         .load()
         .and_then(|_| prog.attach("syscalls", "sys_enter_write"))
@@ -369,6 +370,42 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         }
     }
 
+
+    // The in-probe fd face (issue #76, ADR-0011): the tap walks the
+    // live BTF once at boot and publishes the seven fd-table offsets
+    // the probe reads. The face degrades with a stderr receipt when
+    // the blob does not read or the walk aborts — the samples ride
+    // zeros and the userspace faces carry (never a bent row).
+    {
+        match agentpcap_collector::btf::read_blob("/sys/kernel/btf/vmlinux")
+            .and_then(|blob| agentpcap_collector::btf::walk(&blob))
+        {
+            Ok(offs) => {
+                let published = [
+                    offs.files, offs.fdt, offs.fd, offs.f_inode, offs.i_ino,
+                    offs.i_sb, offs.s_magic, offs.max_fds,
+                ];
+                if let Some(m) = bpf.map_mut("fd_walk") {
+                    let mut cfg: aya::maps::Array<_, u32> = match m.try_into() {
+                        Ok(c) => c,
+                        Err(e) => {
+                            eprintln!("agentpcap tap: the fd_walk map failed: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    };
+                    for (slot, v) in published.iter().enumerate() {
+                        if let Err(e) = cfg.set(slot as u32, *v, 0) {
+                            eprintln!("agentpcap tap: the fd_walk slot {} failed: {e}", slot);
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("agentpcap tap: the in-probe fd face degrades ({e})");
+            }
+        }
+    }
     // The cgroup filter face (ADR-0005): the marker key turns the
     // probe's allow filter on; the lab default captures all. The face
     // installs BEFORE the socket probes attach — a gap would let
@@ -829,13 +866,17 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             p.revents = 0;
         }
         let woke = unsafe { libc::poll(poll_set.as_mut_ptr(), 3, step_ms) };
+        // the wake face stays an optimisation, never a gate: the poll's
+        // adaptive wake answers late or never on a quiet ringbuf fd, so
+        // a gated drain starves the pipe face behind pushed samples
+        // (the push_ok=2 / zero-wake receipts). The drain answers on
+        // both paths — the poll signal AND the timeout step. The item
+        // reads stay mmap'd consumers: empty rings cost zero syscalls.
         if woke <= 0 {
-            // the idle face: no ring carries data; the backoff ladder
-            // rides the same 2->16 ms faces the drained loop used
             idle_turns = (idle_turns + 1).min(32);
-            continue;
+        } else {
+            idle_turns = 0;
         }
-        idle_turns = 0;
         // the drain: a ready ring empties in batch; the class rides the
         // ring's identity — every ready ring drains each cycle (the
         // ADR-0005 alternation face rides the poll's fairness)
@@ -884,7 +925,23 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             // /proc/net and uprobes with the same cost shape as the
             // parse.
             let mut pipe_channel: Option<String> = None;
+            let mut wire_stamped = false;
             if class == "pipe" {
+                // The in-probe face (issue #76, ADR-0011): a pipefs
+                // channel the probe resolved at the syscall never rides
+                // the /proc walk — the writer-death race face cannot
+                // move a wire-stamped inode.
+                let wire_channel = if s.fs_magic == 0x50495045 && s.chan_inode != 0 {
+                    // the stamp rides its evidence face (greptile PR#124):
+                    // the /proc fallback never carries this string
+                    wire_stamped = true;
+                    Some(format!("pipe:{}", s.chan_inode))
+                } else {
+                    None
+                };
+                match wire_channel {
+                    Some(channel) => pipe_channel = Some(channel),
+                    None => {
                 match agentpcap_collector::resolved_pipe_channel(
                     machine_pid, s.fd, &mut chan_cache,
                     Duration::from_secs(2),
@@ -901,6 +958,8 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                     }
                     agentpcap_collector::ChanResolve::Pipe(channel) => {
                         pipe_channel = Some(channel);
+                    }
+                }
                     }
                 }
             }
@@ -981,6 +1040,9 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             };
             let lossy = String::from_utf8_lossy(payload_bytes).to_string();
             let mut evidence = vec![class.to_string()];
+            if wire_stamped {
+                evidence.push("wire-fd-stamp".into());
+            }
             if class == "tls" {
                 // the Streamable HTTP framing face (spec Section 5):
                 // the transport's headers carry Mc-Session-Id and
@@ -1274,6 +1336,22 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         }
     }
     eprintln!("agentpcap tap: {seq} sample(s) sequenced");
+    // the pipe canary exit face (the P115 funnel): the invoke -> push
+    // face names the gate a zero sample face sits behind
+    if let Some(m) = bpf.take_map("events") {
+        let cfg: aya::maps::Array<_, u64> =
+            match m.try_into() { Ok(c) => c, Err(_) => { eprintln!("agentpcap tap: the canary map takes"); return ExitCode::FAILURE; } };
+        let mut slots = [0u64; 4];
+        for (i, s) in slots.iter_mut().enumerate() {
+            if let Ok(v) = cfg.get(&(i as u32), 0) {
+                *s = v;
+            }
+        }
+        let (inv, rf, ok, pf) = (slots[0], slots[1], slots[2], slots[3]);
+        eprintln!(
+            "agentpcap tap: pipe canary invoke={inv} read_fail={rf} push_ok={ok} push_fail={pf}"
+        );
+    }
 
     // The fork lineage face (issue #55): pair receipt at the exit face —
     // the spawned-child pids ride the lineage map, the fork feed = live.

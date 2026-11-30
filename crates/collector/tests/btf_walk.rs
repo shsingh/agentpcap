@@ -17,10 +17,11 @@ fn btf_walk_answers_the_fd_chain_offsets() {
         .expect("the live kernel BTF blob reads");
     let offs = btf::walk(&blob).expect("the walk answers the fd-chain offsets");
     eprintln!(
-        "btf walk receipt: files={} fdt={} fd={} f_inode={} i_ino={} i_sb={} s_magic={}",
-        offs.files, offs.fdt, offs.fd, offs.f_inode, offs.i_ino, offs.i_sb, offs.s_magic
+        "btf walk receipt: files={} max_fds={} fdt={} fd={} f_inode={} i_ino={} i_sb={} s_magic={}",
+        offs.files, offs.max_fds, offs.fdt, offs.fd, offs.f_inode, offs.i_ino, offs.i_sb, offs.s_magic
     );
     assert_eq!(offs.files, 1848, "task_struct.files rides 1848 on this BTF");
+    assert_eq!(offs.max_fds, 0, "fdtable.max_fds rides 0 on this BTF");
     assert_eq!(offs.fdt, 32, "files_struct.fdt rides 32");
     assert_eq!(offs.fd, 8, "fdtable.fd rides 8");
     assert_eq!(offs.f_inode, 32, "file.f_inode rides 32");

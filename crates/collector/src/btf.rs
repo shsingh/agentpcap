@@ -2,7 +2,8 @@
 // The collector parses the live `/sys/kernel/btf/vmlinux` blob once,
 // walks the type section with per-kind strides, and extracts the
 // field offsets the probe needs to read a writer's fd table in-kernel:
-// task_struct.files -> files_struct.fdt -> fdtable.fd -> file.f_inode
+// task_struct.files -> files_struct.fdt -> fdtable.max_fds (the
+// bound the walk rides, never past the) + fdtable.fd -> file.f_inode
 // (the inode rides i_ino, the super-block face rides i_sb -> s_magic).
 //
 // Kernel-verified strides (the build VM carries kernel 7.2.12; the
@@ -29,6 +30,8 @@ pub struct BtfOffsets {
     pub files: u32,
     /// files_struct.fdt (deref = fdtable)
     pub fdt: u32,
+    /// fdtable.max_fds (the array bound; the probe rejects fd >= max_fds)
+    pub max_fds: u32,
     /// fdtable.fd (`struct file *`)
     pub fd: u32,
     /// file.f_inode (deref = inode)
@@ -362,11 +365,17 @@ pub fn walk(blob: &[u8]) -> Result<BtfOffsets, String> {
             fdt_name, BTF_EXPECTED_DEREF.fdt
         ));
     }
-    let fd_off = members(&fdt_body)?
+    let fdt_members = members(&fdt_body)?;
+    let fd_off = fdt_members
         .get("fd")
         .copied()
         .map(|(_, o)| o)
         .ok_or("fdtable rides no fd member")?;
+    let max_fds = fdt_members
+        .get("max_fds")
+        .copied()
+        .map(|(_, o)| o)
+        .ok_or("fdtable rides no max_fds member")?;
 
     let (f_inode_mt, f_inode_off) = read_offset("file", "f_inode")?;
     let (_, inode_body) = deref(f_inode_mt)?;
@@ -402,6 +411,7 @@ pub fn walk(blob: &[u8]) -> Result<BtfOffsets, String> {
         .ok_or("super_block rides no s_magic member")?;
 
     Ok(BtfOffsets {
+        max_fds,
         files: files_off,
         fdt: fdt_off,
         fd: fd_off,
