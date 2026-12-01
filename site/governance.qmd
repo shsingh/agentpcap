@@ -30,6 +30,17 @@ and are superseded only by newer ones.
 | [ADR-0000](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0000-architecture-decision-records.md) | The ADR process: what carries an ADR, immutability, supersession | accepted |
 | [ADR-0001](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0001-foundational-decisions.md) | Foundational decisions: the read-only invariant, the event contract, Rust and aya | accepted |
 | [ADR-0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md) | Release gates: three scenarios, each with its measure | accepted |
+| [ADR-0003](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0003-wire-sample-layout.md) | The 272-byte wire sample, the capture filter's admission window | accepted, superseded in part by 0004 and later layout records; capture-filter rule remains in force |
+| [ADR-0004](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0004-wire-sample-layout-v2.md) | Wire v2: the fd field, the channel-keyed peer, the dead-writer fallback | accepted, superseded in part by later records |
+| [ADR-0005](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0005-wire-sample-layout-v3-socket-class.md) | Wire v3: the socket class rides its own queue, the class = the map face | accepted |
+| [ADR-0006](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0006-tls-boundary-collector.md) | The TLS-boundary collector: libssl uprobes park/collect per flavor | accepted |
+| [ADR-0007](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0007-schema-version-2.md) | The ledger schema version 2 | accepted |
+| [ADR-0008](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0008-dedupe-key-migration-2-1.md) | Schema 2.0 → 2.1: restart-safe dedupe keys | accepted |
+| [ADR-0009](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0009-wire-sample-layout-v4-comm.md) | Wire v4: the writer's comm rides the wire itself | accepted |
+| [ADR-0010](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0010-tls-park-record-flavor.md) | The TLS park/collect key pairs the tgid with the call flavor | accepted |
+| [ADR-0011](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0011-in-probe-fd-resolution.md) | The in-probe fd resolution: the fd-table walk rides kernel offsets | accepted |
+| [ADR-0012](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0012-in-probe-lineage-stamp.md) | The fork feed answers the parent in-wire: the raw-key join, the live cross-check, the exit feed | accepted |
+| [ADR-0013](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0013-ring-consumer-boundary.md) | The tap's own ring consumer boundary: the ghost header never advances it | accepted |
 
 Most slices are leaf-sized — the issue plus its linked spec sections are
 the design record. Release signing and provenance are

@@ -183,6 +183,20 @@ Linux-only, review runs anywhere.
 The instrument never intercepts, terminates or modifies traffic:
 capture loss degrades the ledger, the path is never affected.
 
+## Architectural decision records
+
+The decisions live in `docs/adr/`, numbered and immutable:
+[ADR-0003](docs/adr/0003-wire-sample-layout.md) fixes the 272-byte wire
+sample, [ADR-0005](docs/adr/0005-wire-sample-layout-v3-socket-class.md)
+splits the socket class onto its own ring,
+[ADR-0009](docs/adr/0009-wire-sample-layout-v4-comm.md) moves the
+writer's comm onto the wire,
+[ADR-0011](docs/adr/0011-in-probe-fd-resolution.md) resolves the fd in
+the kernel walk, [ADR-0012](docs/adr/0012-in-probe-lineage-stamp.md)
+stamps the parent lineage in-wire, and
+[ADR-0013](docs/adr/0013-ring-consumer-boundary.md) makes the tap own
+the ring consumer's boundary. The index carries the full list.
+
 ## Evaluation and roadmap
 
 The evaluation plan defines six measurements that gate the build:

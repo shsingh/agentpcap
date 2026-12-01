@@ -19,12 +19,16 @@ report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md),
 [the review-bot sweep](https://github.com/shsingh/agentpcap/pull/112)).
 The legacy-SSE gap closed on [PR
 #114](https://github.com/shsingh/agentpcap/pull/114) (the TLS
-park/collect pair face); the parked research faces
-([#76](https://github.com/shsingh/agentpcap/issues/76),
-[#55](https://github.com/shsingh/agentpcap/issues/55)) stay open with
-their receipts. The gate PR carries the release notes; the signed tag
-`2026.01-rc1` and the attested build follow the merge. The
-general-availability gate (`2026.01`) starts next.
+park/collect pair face); the deep-kernel lanes are closed with receipts
+— [#76](https://github.com/shsingh/agentpcap/issues/76) through [PR
+#124](https://github.com/shsingh/agentpcap/pull/124), [#55](https://github.com/shsingh/agentpcap/issues/55)
+through [PR #126](https://github.com/shsingh/agentpcap/pull/126), and
+the ring wake face through [PR
+#128](https://github.com/shsingh/agentpcap/pull/128)
+([#127](https://github.com/shsingh/agentpcap/issues/127)). The gate PR
+carries the release notes; the signed tag `2026.01-rc1` and the
+attested build follow the merge. The general-availability gate
+(`2026.01`) starts next.
 
 ## Release gates
 
