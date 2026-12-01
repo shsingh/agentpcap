@@ -72,3 +72,8 @@ spawned child at two faces: the map resolution and the ledger row.
   format) deletes the dying task's entry, gated by the same cgroup
   face: a recycled pid never rides a stale parent stamp, and the
   C132 cell pins the cleared face on the cell's own child.
+- The stamp names the parent as of the fork; the drain cross-checks
+  the live face at the pop. The `/proc` PPid's non-zero answer is the
+  row's value, and the kernel-backed `fork-feed-stamp` face rides
+  only on agreement — an orphaned writer (a double fork, a parent's
+  crash) rides the live answer with no stamp face.
