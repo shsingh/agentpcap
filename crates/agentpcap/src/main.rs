@@ -1033,14 +1033,26 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             let resolved = resolved
                 .map(|rf| rf.peer())
                 .unwrap_or_else(|| "unresolved".to_string());
-            let lineage_wire = class == "pipe" && s.ppid != 0;
+            let mut lineage_wire = class == "pipe" && s.ppid != 0;
             let ppid = if class == "pipe" {
                 // The in-wire stamp face (ADR-0012, issue #55): the
                 // probe's fork-feed lookup answers the parent's ns tgid
-                // at the syscall; the /proc resolve stays the fallback
-                // for a stamp-less sample, never a bent row.
+                // at the syscall. The stamp names the parent AS OF THE
+                // FORK; the /proc PPid answers the LIVE face at the pop
+                // (a parent's death and a pid's reuse ride it), so the
+                // cross-check decides: the /proc's non-zero answer is
+                // the row's value, and the kernel-backed stamp face
+                // only rides on agreement. A dead /proc row leaves the
+                // wire face in place; a stamp-less sample rides the
+                // fallback, never a bent row.
                 if lineage_wire {
-                    s.ppid
+                    match resolve_parent(machine_pid, &mut cache, Duration::from_secs(2)) {
+                        0 => s.ppid,
+                        live => {
+                            lineage_wire = live == s.ppid;
+                            live
+                        }
+                    }
                 } else {
                     resolve_parent(machine_pid, &mut cache, Duration::from_secs(2))
                 }
