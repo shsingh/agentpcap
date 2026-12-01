@@ -46,6 +46,7 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
+    let marker_cell = format!("c132-{marker}-{attempt}");
 
     let mut tap = Command::new(env!("CARGO_BIN_EXE_agentpcap"))
         .args(["tap", "--ledger"])
@@ -69,9 +70,11 @@ fn run_attempt(attempt: usize) -> AttemptFace {
     // The writer child: a throwaway frame, the asserting frame, then a
     // filler, then an exit INSIDE the window (the exit-clear face). It
     // stays alive through its writes and the tap's pop faces, and its
-    // handle waits AFTER tap.wait() (the writer discipline).
+    // handle waits AFTER tap.wait() (the writer discipline). The
+    // frame's marker and the search ride ONE string (the attempt tag
+    // included) — the emitted face and the searched face never split.
     let assert_frame = format!(
-        "{{\"jsonrpc\":\"2.0\",\"id\":132,\"method\":\"tools/list\",\"params\":{{\"marker\":\"c132-{marker}\"}}}}\n"
+        "{{\"jsonrpc\":\"2.0\",\"id\":132,\"method\":\"tools/list\",\"params\":{{\"marker\":\"{marker_cell}\"}}}}\n"
     );
     let ghost = format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":130,\"method\":\"tools/list\",\"params\":{{\"marker\":\"c132-ghost-{marker}\"}}}}\n"
@@ -103,6 +106,12 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         .lines()
         .find(|l| l.starts_with("agentpcap tap: fork lineage pairs="))
         .expect("the pairs count rides");
+    // The map's own answer face: the ambient entries = plenty, the
+    // map never answers a zero-count receipt.
+    assert!(
+        !pairs.contains("pairs=0"),
+        "the lineage map carries the fork face: {pairs}"
+    );
 
     // The exit-clear face: the cell's OWN forks = the stage-1 child
     // and the writer child. Both exit inside the window, so the exit
@@ -125,7 +134,6 @@ fn run_attempt(attempt: usize) -> AttemptFace {
 
     // The row face: the child's frame row = the stamp evidence rides.
     let raw = std::fs::read_to_string(&ledger).unwrap_or_default();
-    let marker_cell = format!("c132-{marker}-{attempt}");
     let rows: Vec<&str> = raw
         .lines()
         .filter(|l| l.contains(&marker_cell))
