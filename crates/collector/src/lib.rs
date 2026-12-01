@@ -8,6 +8,28 @@
 
 pub mod btf;
 
+// The live parent read (ADR-0012, issue #55, the review round): the
+// stamped rows' cross-check reads the /proc PPid UNCACHED — the TTL
+// cache rides the fallback lane; a wire-stamped row's kernel-verified
+// tag needs its own proof against the LIVE face, and a cached answer
+// keyed by a recycled pid can never serve as that proof.
+
+/// The live `/proc/<pid>/status` PPid read; 0 where /proc does not answer.
+pub fn resolve_parent_live(pid: u32) -> u32 {
+    let status =
+        std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap_or_default();
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("PPid:") {
+            if let Ok(v) = rest.trim().parse::<u32>() {
+                return v;
+            }
+            return 0;
+        }
+    }
+    0
+}
+
+
 /// The record verdict for one captured pipe sample, per spec section 6.
 ///
 /// The build carries the three first-verdict forms only. The `a2a` verdict
