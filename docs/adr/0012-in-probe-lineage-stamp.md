@@ -61,3 +61,14 @@ spawned child at two faces: the map resolution and the ledger row.
   header). The cells ride a throwaway first commit and fresh-path
   retries; the receipts name the attempts. The wake face stays a
   kernel face of this host, never a product defect face.
+- The fork feed and the write-probe lookup ride the forking task's
+  group leader as the parent. A `CLONE_PARENT` fork shares the
+  caller's parent, so the tracepoint's own parent face answers the
+  caller and differs from the child's `/proc` PPid. The stamp's
+  contract = the forking group leader; the `/proc` fallback answers
+  where the stamp misses. The documented face rides the review
+  round; no BTF walk rides it in this record.
+- The exit feed (`sched_process_exit`, pid@24 on this kernel's
+  format) deletes the dying task's entry, gated by the same cgroup
+  face: a recycled pid never rides a stale parent stamp, and the
+  C132 cell pins the cleared face on the cell's own child.

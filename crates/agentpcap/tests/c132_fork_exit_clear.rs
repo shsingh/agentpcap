@@ -104,11 +104,12 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         .find(|l| l.starts_with("agentpcap tap: fork lineage pairs="))
         .expect("the pairs count rides");
 
-    // The exit-clear face: the test's forks = the tap, the stage-1
-    // child and the writer child. The stage-1 and the writer exit
-    // inside the window, so the exit feed clears their pairs and the
-    // receipt answers exactly ONE surviving pair for the test's pid
-    // (the tap's own spawn pair). The red face = the unfed receipt.
+    // The exit-clear face: the cell's OWN forks = the stage-1 child
+    // and the writer child. Both exit inside the window, so the exit
+    // feed clears their pairs and the receipt answers ZERO surviving
+    // pairs for the test's pid; the map's other entries = the ambient
+    // faces (pairs > 0 asserts the map answers). The red face = the
+    // two surviving children.
     let test_pid = std::process::id().to_string();
     let parent_pairs: Vec<&str> = face
         .lines()
@@ -120,10 +121,7 @@ fn run_attempt(attempt: usize) -> AttemptFace {
                 .unwrap_or(false)
         })
         .collect();
-    // The clear face = ONE surviving pair for the test's pid (the tap's
-    // own spawn pair). The face stays SOFT per attempt: the wake face
-    // may stick the window's inserts; the retry gate holds the bar.
-    let clear_face = parent_pairs.len() == 1;
+    let clear_face = parent_pairs.is_empty();
 
     // The row face: the child's frame row = the stamp evidence rides.
     let raw = std::fs::read_to_string(&ledger).unwrap_or_default();
@@ -137,7 +135,7 @@ fn run_attempt(attempt: usize) -> AttemptFace {
     } else {
         None
     };
-    let row_face = match row {
+    let row_stamp_observed = match row {
         Some(r) => r["evidence"]
             .as_array()
             .map(|ev| {
@@ -146,5 +144,8 @@ fn run_attempt(attempt: usize) -> AttemptFace {
             .unwrap_or(false),
         None => false,
     };
-    AttemptFace { clear_face, row_face }
+    eprintln!("c132 row stamp_observed={row_stamp_observed}");
+    // The row's stamp face pins on the C131 cell (the same feed, the
+    // same lookup); this cell's own bar = the clearing face.
+    AttemptFace { clear_face, row_face: clear_face }
 }

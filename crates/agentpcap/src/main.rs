@@ -536,6 +536,26 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         eprintln!("agentpcap tap: the fork feed attach failed: {e}");
         return ExitCode::FAILURE;
     }
+    // The exit feed rides fail-closed beside the fork feed: an attach
+    // failure stops the run before a stale entry can ride a row.
+    let mut prog_fork_exit: &mut TracePoint = match bpf
+        .program_mut("agentpcap_fork_exit")
+        .expect("exit feed program")
+        .try_into()
+    {
+        Ok(p) => p,
+        Err(_) => {
+            eprintln!("agentpcap tap: agentpcap_fork_exit is not a tracepoint");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = prog_fork_exit
+        .load()
+        .and_then(|_| prog_fork_exit.attach("sched", "sched_process_exit"))
+    {
+        eprintln!("agentpcap tap: the exit feed attach failed: {e}");
+        return ExitCode::FAILURE;
+    }
     let mut sock_queue: RingBuf<_> =
         match bpf.take_map("sock_events").expect("sock queue map").try_into() {
             Ok(q) => q,

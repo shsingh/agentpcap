@@ -365,6 +365,27 @@ pub fn agentpcap_fork(mut ctx: TracePointContext) -> i64 {
     0
 }
 
+// The exit feed (ADR-0012, issue #55's review round): the dying
+// task's entry leaves the map at its exit, so a recycled pid never
+// rides a stale parent stamp (a pid-reuse face the LRU cannot answer
+// alone). The pid offset = this kernel's format receipt (comm @8,
+// pid @24), the gate = every other feed's.
+#[tracepoint(category = "sched", name = "sched_process_exit")]
+pub fn agentpcap_fork_exit(mut ctx: TracePointContext) -> i64 {
+    if !cgroup_allowed() {
+        return 0;
+    }
+    let pid: i32 = match unsafe { ctx.read_at(24) } {
+        Ok(v) => v,
+        Err(_) => return 0,
+    };
+    // The map's removal face on this aya generation = remove(), never
+    // delete(): the dying task's entry leaves before any later reserve
+    // reuses its raw pid.
+    let _ = unsafe { FORK_LINEAGE.remove(&(pid as u32)) };
+    0
+}
+
 #[tracepoint]
 pub fn agentpcap(mut ctx: TracePointContext) -> i64 {
     // sys_enter_write tracepoint context (format-verified on this
