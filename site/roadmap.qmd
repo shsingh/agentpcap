@@ -89,3 +89,4 @@ The six measurements map to the evaluation issues above: M001 → #26,
 M002 → #25, M003 → #27, M004 → #28, M005 → #29, M006 → #30. Baselines come
 from the published figures of the
 [research note](https://github.com/shsingh/agentpcap/blob/main/docs/agentpcap-paper.md).
+<!-- security-retrigger: the greptile security app rides a code-change scan; a docs-only tree faces no surface. this line re-touches the tree for the app's next round. -->
