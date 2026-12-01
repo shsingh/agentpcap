@@ -1042,11 +1042,14 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                 // (a parent's death and a pid's reuse ride it), so the
                 // cross-check decides: the /proc's non-zero answer is
                 // the row's value, and the kernel-backed stamp face
-                // only rides on agreement. A dead /proc row leaves the
-                // wire face in place; a stamp-less sample rides the
-                // fallback, never a bent row.
+                // only rides on agreement. The cross-check reads
+                // UNCACHED (resolve_parent_live): a cached answer keyed
+                // by a recycled pid can never serve as the stamp's own
+                // proof. A dead /proc row leaves the wire face in
+                // place; a stamp-less sample rides the fallback, never
+                // a bent row.
                 if lineage_wire {
-                    match resolve_parent(machine_pid, &mut cache, Duration::from_secs(2)) {
+                    match agentpcap_collector::resolve_parent_live(machine_pid) {
                         0 => s.ppid,
                         live => {
                             lineage_wire = live == s.ppid;
