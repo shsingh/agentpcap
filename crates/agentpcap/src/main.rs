@@ -514,7 +514,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         eprintln!("agentpcap tap: the recv probe attach failed: {e}");
         return ExitCode::FAILURE;
     }
-    // The fork lineage feed (issue #55, ADR-0009): the
+    // The fork lineage feed (issue #55, ADR-0012): the
     // sched_process_fork tracepoint feeds parent-child pairs; the
     // face rides beside the pipe calibration so forks during the
     // window land the lineage map.
@@ -1013,8 +1013,17 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             let resolved = resolved
                 .map(|rf| rf.peer())
                 .unwrap_or_else(|| "unresolved".to_string());
+            let lineage_wire = class == "pipe" && s.ppid != 0;
             let ppid = if class == "pipe" {
-                resolve_parent(machine_pid, &mut cache, Duration::from_secs(2))
+                // The in-wire stamp face (ADR-0012, issue #55): the
+                // probe's fork-feed lookup answers the parent's ns tgid
+                // at the syscall; the /proc resolve stays the fallback
+                // for a stamp-less sample, never a bent row.
+                if lineage_wire {
+                    s.ppid
+                } else {
+                    resolve_parent(machine_pid, &mut cache, Duration::from_secs(2))
+                }
             } else {
                 // the socket samples carry no lineage: the session keys
                 // by the canonical five-tuple either way (ADR-0005)
@@ -1093,6 +1102,9 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                         evidence.push("probe-face:send".into());
                     }
                 }
+            }
+            if lineage_wire {
+                evidence.push("fork-feed-stamp".into());
             }
             if ppid != 0 {
                 evidence.push(format!("lineage:parent-{ppid}"));
@@ -1358,7 +1370,10 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
     if let Ok(fork_map) = bpf.take_map("fork_lineage").expect("fork map").try_into() {
         let fork_map: aya::maps::HashMap<_, u32, u32> = fork_map;
         let keys: Vec<u32> = fork_map.keys().flatten().collect();
-        for k in keys.iter().take(5) {
+        // the full face: the exit receipt answers every pair the feed
+        // rode this window (issue #55) — the spawned-child face needs
+        // the map, not the first five entries
+        for k in keys.iter().take(4096) {
             // the pair receipt: both faces ride — the child key and the
             // parent value read back from the same entry
             if let Ok(parent) = fork_map.get(k, 0) {

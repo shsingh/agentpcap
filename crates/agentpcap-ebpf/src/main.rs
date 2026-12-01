@@ -332,15 +332,15 @@ fn cgroup_allowed() -> bool {
     }
 }
 
-// The in-probe fork lineage feed (ADR-0009, issue #55): sched_process_fork
-// rides the format-verified context layout on this kernel (parent_pid at
-// offset 12, child_pid at 20 — the sys format file receipts). The feed
-// maps parent-child pairs for the write probe's lineage face; the
-// userspace reads the same pairs via the readback map.
+// The in-probe fork lineage feed (ADR-0012, issue #55): sched_process_fork
+// rides the format-verified context layout on this kernel (child_pid at
+// offset 20 — the sys format file receipts). The map keys the child's RAW
+// pid (the in-kernel join the write probe reads back at its own syscall)
+// and answers the forking parent's NAMESPACE tgid as the value; the
+// write probe stamps the parent on the lookup hit, the /proc resolve
+// stays the fallback.
 #[map(name = "fork_lineage")]
 static mut FORK_LINEAGE: LruHashMap<u32, u32> = LruHashMap::with_max_entries(4096, 0);
-#[map(name = "fork_readback")]
-static mut FORK_READBACK: HashMap<u32, [u8; 24]> = HashMap::with_max_entries(4096, 0);
 
 #[tracepoint(category = "sched", name = "sched_process_fork")]
 pub fn agentpcap_fork(mut ctx: TracePointContext) -> i64 {
@@ -350,17 +350,18 @@ pub fn agentpcap_fork(mut ctx: TracePointContext) -> i64 {
     if !cgroup_allowed() {
         return 0;
     }
-    let parent: i32 = match unsafe { ctx.read_at(12) } {
-        Ok(v) => v,
-        Err(_) => return 0,
-    };
     let child: i32 = match unsafe { ctx.read_at(20) } {
         Ok(v) => v,
         Err(_) => return 0,
     };
-    let p = parent as u32;
+    // The value face: the forking task's group leader through the ns
+    // helper — current is the parent at the fork, so same-ns groups
+    // translate /proc-true and foreign forks ride the raw face. The
+    // group leader (not the tracepoint's parent_tid) matches the
+    // /proc PPid contract: the parent PROCESS is the lineage.
     let c = child as u32;
-    let _ = unsafe { FORK_LINEAGE.insert(&c, &p, 0) };
+    let parent = ns_tgid();
+    let _ = unsafe { FORK_LINEAGE.insert(&c, &parent, 0) };
     0
 }
 
@@ -450,9 +451,25 @@ pub fn agentpcap(mut ctx: TracePointContext) -> i64 {
             Err(_) => return 0,
         };
         let (chan_inode, fs_magic) = pipe_fd_face(fd);
+        // The fork-feed stamp face (ADR-0012, issue #55): the map keys
+        // this writer's RAW pid at its fork; the value answers the
+        // parent's ns tgid. A miss rides no stamp — the /proc resolve
+        // stays the drain's fallback, never a bent row. The map ref
+        // drops inside the block before the ring reserve below.
+        let raw_key = (bpf_get_current_pid_tgid() >> 32) as u32;
+        // The lru map's read face answers an Option: a pre-allocated
+        // entry answers the slot's value, a keyless miss answers None
+        // (the kernel lookup face) — the drain's fallback rides the
+        // no-stamp face, never a bent row.
+        let lineage = {
+            match FORK_LINEAGE.get(&raw_key) {
+                Some(v) => *v,
+                None => 0u32,
+            }
+        };
         let mut sample = PipeSample {
             pid: ns_tgid(),
-            ppid: 0,
+            ppid: lineage,
             len: take as u32,
             fd,
             first_bytes: [0u8; 256],
