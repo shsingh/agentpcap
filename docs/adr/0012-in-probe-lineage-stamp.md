@@ -54,3 +54,10 @@ spawned child at two faces: the map resolution and the ledger row.
   migration lands.
 - The `fork_readback` map never served a face and leaves the probe
   binary (the dead-map face rides this record's cleanup).
+- The ring wake face rides a stick on this kernel: the first commit
+  after the calibration's full drain renders as a zero-length ghost
+  record, and the consumer's slot boundary mis-reads behind it (the
+  raw-mmap receipts name it: the frozen producer_pos beside a zero
+  header). The cells ride a throwaway first commit and fresh-path
+  retries; the receipts name the attempts. The wake face stays a
+  kernel face of this host, never a product defect face.
