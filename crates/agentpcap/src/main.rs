@@ -10,17 +10,17 @@ use agentpcap_collector::{classify_pipe_sample, resolve_parent, Decision, Parent
 use agentpcap_events::{Event, Mode, Verdict};
 use agentpcap_ledger::{now_rfc3339, LedgerReader, LedgerWriter};
 use agentpcap_reassemble::{Frame, Reassembler};
-use aya::maps::RingBuf;
-use std::os::fd::AsRawFd;
 use aya::programs::TracePoint;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
+use std::os::fd::{AsFd as _, AsRawFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 mod diff;
 mod report;
+mod ring;
 
 // The probe object is a build artifact of the standalone eBPF crate;
 // the workspace build order produces it before this crate compiles.
@@ -314,14 +314,29 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         return ExitCode::FAILURE;
     }
 
-    let mut queue: RingBuf<_> =
-        match bpf.take_map("pipe_events").expect("queue map").try_into() {
-            Ok(q) => q,
-            Err(e) => {
-                eprintln!("agentpcap tap: {e}");
-                return ExitCode::FAILURE;
-            }
-        };
+    // The tap's own ring consumer (ADR-0013, issue #127): the ghost
+    // defense — a zero-length header never advances the slot boundary.
+    // The aya consumer's empty-data face ate the ghost and left the
+    // boundary mis-read behind it (the raw-mmap receipts).
+    let queue_map = match bpf.take_map("pipe_events").expect("queue map") {
+        aya::maps::Map::RingBuf(md) => md,
+        _ => return ExitCode::FAILURE,
+    };
+    let ring_bytes = match queue_map.info() {
+        Ok(i) => i.max_entries() as usize,
+        Err(e) => {
+            eprintln!("agentpcap tap: the ring size failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut queue = match unsafe { ring::RawRing::open(queue_map.fd().as_fd().as_raw_fd(), ring_bytes) } {
+        Ok(q) => q,
+        Err(e) => {
+            eprintln!("agentpcap tap: the ring consumer failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
 
     // The pid-namespace face (issue #106): the probe keys each sample
     // with the pid the writer's own namespace /proc reports. The tap
@@ -556,14 +571,19 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         eprintln!("agentpcap tap: the exit feed attach failed: {e}");
         return ExitCode::FAILURE;
     }
-    let mut sock_queue: RingBuf<_> =
-        match bpf.take_map("sock_events").expect("sock queue map").try_into() {
-            Ok(q) => q,
-            Err(e) => {
-                eprintln!("agentpcap tap: {e}");
-                return ExitCode::FAILURE;
-            }
-        };
+    let sock_map = match bpf.take_map("sock_events").expect("sock queue map") {
+        aya::maps::Map::RingBuf(m) => m,
+        _ => return ExitCode::FAILURE,
+    };
+    let mut sock_queue = match unsafe {
+        ring::RawRing::open(sock_map.fd().as_fd().as_raw_fd(), ring_bytes)
+    } {
+        Ok(q) => q,
+        Err(e) => {
+            eprintln!("agentpcap tap: the socket ring consumer failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     // The TLS-boundary collector (ADR-0006): the uprobes ride the host
     // libssl's SSL_write_ex/SSL_read_ex (the face the host ssl module
     // calls directly), sharing the calibration and the cgroup map. The
@@ -638,14 +658,19 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             }
         }
     }
-    let mut tls_queue: RingBuf<_> =
-        match bpf.take_map("tls_events").expect("tls queue map").try_into() {
-            Ok(q) => q,
-            Err(e) => {
-                eprintln!("agentpcap tap: {e}");
-                return ExitCode::FAILURE;
-            }
-        };
+    let tls_map = match bpf.take_map("tls_events").expect("tls queue map") {
+        aya::maps::Map::RingBuf(m) => m,
+        _ => return ExitCode::FAILURE,
+    };
+    let mut tls_queue = match unsafe {
+        ring::RawRing::open(tls_map.fd().as_fd().as_raw_fd(), ring_bytes)
+    } {
+        Ok(q) => q,
+        Err(e) => {
+            eprintln!("agentpcap tap: the tls ring consumer failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     // the pending map's sweeping face (the bounded-cleanup face): a
     // thread killed inside its SSL call parks keys nobody answers —
     // the tap deletes an entry when its pid no longer exists, so the
@@ -712,8 +737,10 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
     let mut offset: Option<i64> = None;
     while Instant::now() < deadline && offset.is_none() {
         // the ring drain: the consumer rides mmap'd (zero bpf syscalls
-        // per item); an empty ring sleeps the gap and re-polls
-        while let Some(item) = queue.next() {
+        // per item); an empty ring sleeps the gap and re-polls. The
+        // raw consumer never advances past a ghost header.
+        let mut item = [0u8; std::mem::size_of::<agentpcap_collector::PipeSample>()];
+        while queue.pop(&mut item) {
             let bytes: &[u8] = &item;
             if bytes.len() < std::mem::size_of::<agentpcap_collector::PipeSample>() {
                 continue;
@@ -900,10 +927,12 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         // the drain: a ready ring empties in batch; the class rides the
         // ring's identity — every ready ring drains each cycle (the
         // ADR-0005 alternation face rides the poll's fairness)
-        for (face_i, ring, class) in [
-            (0usize, &mut queue, "pipe"),
-            (1usize, &mut sock_queue, "socket"),
-            (2usize, &mut tls_queue, "tls"),
+        let mut pipe_item =
+            [0u8; std::mem::size_of::<agentpcap_collector::PipeSample>()];
+        for (face_i, class) in [
+            (0usize, "pipe"),
+            (1usize, "socket"),
+            (2usize, "tls"),
         ] {
             if poll_set[face_i].revents & libc::POLLIN == 0 && face_i > 0 {
                 continue;
@@ -920,9 +949,15 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                 // and the duration faces recheck the same way.
                 if batch >= 64 { break; }
                 if expired() || STOP_REQUESTED.load(std::sync::atomic::Ordering::SeqCst) { break; }
-                let Some(item) = ring.next() else { break; };
+                if class == "pipe" {
+                    if !queue.pop(&mut pipe_item) { break; }
+                } else if class == "socket" {
+                    if !sock_queue.pop(&mut pipe_item) { break; }
+                } else {
+                    if !tls_queue.pop(&mut pipe_item) { break; }
+                }
                 batch += 1;
-                let bytes: &[u8] = &item;
+                let bytes: &[u8] = &pipe_item;
                 if bytes.len() < std::mem::size_of::<agentpcap_collector::PipeSample>() {
                     continue;
                 }
