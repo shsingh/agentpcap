@@ -369,12 +369,12 @@ pub fn agentpcap_fork(mut ctx: TracePointContext) -> i64 {
 // task's entry leaves the map at its exit, so a recycled pid never
 // rides a stale parent stamp (a pid-reuse face the LRU cannot answer
 // alone). The pid offset = this kernel's format receipt (comm @8,
-// pid @24), the gate = every other feed's.
+// pid @24). The delete rides UNGATED on purpose: the entry's gate
+// belongs to the insert (the forking task's cgroup); an exit outside
+// the scope must still clear what the scope's insert rode — an
+// ungated removal cannot churn anything into the map.
 #[tracepoint(category = "sched", name = "sched_process_exit")]
 pub fn agentpcap_fork_exit(mut ctx: TracePointContext) -> i64 {
-    if !cgroup_allowed() {
-        return 0;
-    }
     let pid: i32 = match unsafe { ctx.read_at(24) } {
         Ok(v) => v,
         Err(_) => return 0,

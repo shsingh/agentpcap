@@ -67,6 +67,15 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         .expect("the stage-1 child runs");
     let _ = stage1.wait();
 
+    // The control child: it stays ALIVE through the tap's whole window
+    // (the writer discipline), so its fork pair proves the map's own
+    // insert face — the exit face rides beside it, never alone.
+    let mut control = Command::new("sh")
+        .arg("-c")
+        .arg("sleep 20")
+        .spawn()
+        .expect("the control child runs");
+
     // The writer child: a throwaway frame, the asserting frame, then a
     // filler, then an exit INSIDE the window (the exit-clear face). It
     // stays alive through its writes and the tap's pop faces, and its
@@ -113,12 +122,12 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         "the lineage map carries the fork face: {pairs}"
     );
 
-    // The exit-clear face: the cell's OWN forks = the stage-1 child
-    // and the writer child. Both exit inside the window, so the exit
-    // feed clears their pairs and the receipt answers ZERO surviving
-    // pairs for the test's pid; the map's other entries = the ambient
-    // faces (pairs > 0 asserts the map answers). The red face = the
-    // two surviving children.
+    // The exit-clear face WITH its control: the cell's test forks =
+    // the stage-1 child, the writer child and the CONTROL child. The
+    // two exited children clear at their exits; the control survives
+    // the window, so its pair answers ONE surviving face for the
+    // test's pid — the map's insert face and the exit face ride one
+    // count, never an empty map (a broken feed cannot hide behind it).
     let test_pid = std::process::id().to_string();
     let parent_pairs: Vec<&str> = face
         .lines()
@@ -130,7 +139,14 @@ fn run_attempt(attempt: usize) -> AttemptFace {
                 .unwrap_or(false)
         })
         .collect();
-    let clear_face = parent_pairs.is_empty();
+    // The face stays soft per attempt and the count rides the panic
+    // message: a broken insert (the wake face) reds the attempt, the
+    // retry's fresh tap holds the bar.
+    eprintln!(
+        "c132 attempt faces: surviving_parent_pairs={}",
+        parent_pairs.len()
+    );
+    let clear_face = parent_pairs.len() == 1;
 
     // The row face: the child's frame row = the stamp evidence rides.
     let raw = std::fs::read_to_string(&ledger).unwrap_or_default();
@@ -152,6 +168,11 @@ fn run_attempt(attempt: usize) -> AttemptFace {
             .unwrap_or(false),
         None => false,
     };
+    let _ = row_stamp_observed;
+    // The control child: the handle kills it AFTER the face reads —
+    // the cell never leaves a runner orphan behind.
+    let _ = control.kill();
+    let _ = control.wait();
     eprintln!("c132 row stamp_observed={row_stamp_observed}");
     // The row's stamp face pins on the C131 cell (the same feed, the
     // same lookup); this cell's own bar = the clearing face.
