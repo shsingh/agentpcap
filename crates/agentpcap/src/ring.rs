@@ -91,50 +91,61 @@ impl RawRing {
     }
 
     /// Copies one committed sample into `out` and advances the
-    /// consumer. Returns false when nothing readable rides — a ghost
-    /// header never advances the boundary (the defense this module
-    /// exists for).
+    /// consumer. Returns false when nothing readable rides. The loop's
+    /// interior consumed faces ride honestly: a discarded record
+    /// advances and re-reads (the `out` byte stays the caller's), a
+    /// ghost header never advances the boundary (the defense this
+    /// module exists for).
     pub fn pop(&mut self, out: &mut [u8]) -> bool {
         let consumer = self.consumer_ptr();
         let producer = self.producer_ptr();
         let data = self.data_ptr();
-        let cur = unsafe { consumer.as_ref().unwrap() }.load(Ordering::SeqCst);
-        let tail = unsafe { producer.as_ref().unwrap() }.load(Ordering::Acquire);
-        if cur == tail {
-            return false;
-        }
-        let mask = self.data_bytes - 1;
-        let off = cur & mask;
-        let hdr = unsafe {
-            data.add(off).cast::<AtomicU32>().as_ref().unwrap().load(Ordering::Acquire)
-        };
-        let len = (hdr & !BUSY_BIT & !DISCARD_BIT) as usize;
-        if hdr & BUSY_BIT != 0 {
-            // not committed yet: never advance, never touch the tail
-            return false;
-        }
-        if hdr == 0 {
-            // the ghost face: an empty header cannot be trusted to
-            // name a slot boundary — re-read on the next cycle until
-            // the record's own length surfaces.
-            return false;
-        }
-        if hdr & DISCARD_BIT != 0 {
-            // the producer discarded it: consume and answer nothing.
+        loop {
+            let cur = unsafe { consumer.as_ref().unwrap() }.load(Ordering::SeqCst);
+            let tail = unsafe { producer.as_ref().unwrap() }.load(Ordering::Acquire);
+            if cur == tail {
+                return false;
+            }
+            let mask = self.data_bytes - 1;
+            let off = cur & mask;
+            let hdr = unsafe {
+                data.add(off)
+                    .cast::<AtomicU32>()
+                    .as_ref()
+                    .unwrap()
+                    .load(Ordering::Acquire)
+            };
+            if hdr & BUSY_BIT != 0 {
+                // not committed yet: never advance, never touch the tail
+                return false;
+            }
+            let len = (hdr & !BUSY_BIT & !DISCARD_BIT) as usize;
+            if hdr == 0 {
+                // the ghost face: an empty header cannot be trusted to
+                // name a slot boundary — re-read on the next cycle until
+                // the record's own length surfaces.
+                return false;
+            }
+            if hdr & DISCARD_BIT != 0 {
+                // the producer discarded it: consume and answer nothing;
+                // the read-only byte array keeps its prior content.
+                self.consumer = cur + HDR_SZ + len.next_multiple_of(8);
+                unsafe { consumer.as_ref().unwrap() }
+                    .store(self.consumer, Ordering::SeqCst);
+                continue;
+            }
+            if len < out.len() {
+                // a committed payload smaller than the wire record: a
+                // ghost's cousin, never a sample — no advance.
+                return false;
+            }
+            let payload =
+                unsafe { std::slice::from_raw_parts(data.add(off + HDR_SZ), len) };
+            out.copy_from_slice(&payload[..out.len()]);
             self.consumer = cur + HDR_SZ + len.next_multiple_of(8);
             unsafe { consumer.as_ref().unwrap() }.store(self.consumer, Ordering::SeqCst);
             return true;
         }
-        if len < out.len() {
-            // a committed payload smaller than the wire record: a
-            // ghost's cousin, never a sample — no advance.
-            return false;
-        }
-        let payload = unsafe { std::slice::from_raw_parts(data.add(off + HDR_SZ), len) };
-        out.copy_from_slice(&payload[..out.len()]);
-        self.consumer = cur + HDR_SZ + len.next_multiple_of(8);
-        unsafe { consumer.as_ref().unwrap() }.store(self.consumer, Ordering::SeqCst);
-        true
     }
 }
 

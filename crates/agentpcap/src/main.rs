@@ -29,6 +29,22 @@ static BPF_OBJ: &[u8] = aya::include_bytes_aligned!(concat!(
     "/../agentpcap-ebpf/target/bpfel-unknown-none/release/agentpcap"
 ));
 
+/// An 8-byte-aligned buffer the drain casts to `PipeSample`:
+/// the wire's `chan_inode: u64` face reads aligned by construction
+/// (the review round's UB face rides ADR-0013's consumer).
+#[repr(C, align(8))]
+pub struct SampleBuf {
+    bytes: [u8; std::mem::size_of::<agentpcap_collector::PipeSample>()],
+}
+
+impl SampleBuf {
+    pub fn zeroed() -> Self {
+        SampleBuf {
+            bytes: [0u8; std::mem::size_of::<agentpcap_collector::PipeSample>()],
+        }
+    }
+}
+
 const USAGE: &str = "usage: agentpcap record --ledger <path> [--source <face>]\n       agentpcap report --ledger <path>\n       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]\n       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face)";
 
 /// The flag walker: `--flag <value>` pairs and standalone `--flag`
@@ -575,8 +591,18 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         aya::maps::Map::RingBuf(m) => m,
         _ => return ExitCode::FAILURE,
     };
+    let sock_bytes = match sock_map.info() {
+        Ok(i) => i.max_entries() as usize,
+        Err(e) => {
+            eprintln!("agentpcap tap: the socket ring size failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    // Each ring rides its own size face — the maps declare their byte
+    // sizes separately in the probe, and the boundary arithmetic rides
+    // every ring's own answer, never a shared literal.
     let mut sock_queue = match unsafe {
-        ring::RawRing::open(sock_map.fd().as_fd().as_raw_fd(), ring_bytes)
+        ring::RawRing::open(sock_map.fd().as_fd().as_raw_fd(), sock_bytes)
     } {
         Ok(q) => q,
         Err(e) => {
@@ -662,8 +688,15 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         aya::maps::Map::RingBuf(m) => m,
         _ => return ExitCode::FAILURE,
     };
+    let tls_bytes = match tls_map.info() {
+        Ok(i) => i.max_entries() as usize,
+        Err(e) => {
+            eprintln!("agentpcap tap: the tls ring size failed: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut tls_queue = match unsafe {
-        ring::RawRing::open(tls_map.fd().as_fd().as_raw_fd(), ring_bytes)
+        ring::RawRing::open(tls_map.fd().as_fd().as_raw_fd(), tls_bytes)
     } {
         Ok(q) => q,
         Err(e) => {
@@ -739,9 +772,9 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         // the ring drain: the consumer rides mmap'd (zero bpf syscalls
         // per item); an empty ring sleeps the gap and re-polls. The
         // raw consumer never advances past a ghost header.
-        let mut item = [0u8; std::mem::size_of::<agentpcap_collector::PipeSample>()];
-        while queue.pop(&mut item) {
-            let bytes: &[u8] = &item;
+        let mut item = SampleBuf::zeroed();
+        while queue.pop(&mut item.bytes) {
+            let bytes: &[u8] = &item.bytes;
             if bytes.len() < std::mem::size_of::<agentpcap_collector::PipeSample>() {
                 continue;
             }
@@ -927,8 +960,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
         // the drain: a ready ring empties in batch; the class rides the
         // ring's identity — every ready ring drains each cycle (the
         // ADR-0005 alternation face rides the poll's fairness)
-        let mut pipe_item =
-            [0u8; std::mem::size_of::<agentpcap_collector::PipeSample>()];
+        let mut pipe_item = SampleBuf::zeroed();
         for (face_i, class) in [
             (0usize, "pipe"),
             (1usize, "socket"),
@@ -950,14 +982,14 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                 if batch >= 64 { break; }
                 if expired() || STOP_REQUESTED.load(std::sync::atomic::Ordering::SeqCst) { break; }
                 if class == "pipe" {
-                    if !queue.pop(&mut pipe_item) { break; }
+                    if !queue.pop(&mut pipe_item.bytes) { break; }
                 } else if class == "socket" {
-                    if !sock_queue.pop(&mut pipe_item) { break; }
+                    if !sock_queue.pop(&mut pipe_item.bytes) { break; }
                 } else {
-                    if !tls_queue.pop(&mut pipe_item) { break; }
+                    if !tls_queue.pop(&mut pipe_item.bytes) { break; }
                 }
                 batch += 1;
-                let bytes: &[u8] = &pipe_item;
+                let bytes: &[u8] = &pipe_item.bytes;
                 if bytes.len() < std::mem::size_of::<agentpcap_collector::PipeSample>() {
                     continue;
                 }
