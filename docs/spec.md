@@ -115,7 +115,7 @@ The event record is the project's interface contract; both deployment topologies
 | event | string | MUST | `init`, `tools-list`, `tools-call`, `notify`, `a2a-handoff`, `unidentified`, `other`. |
 | method | string | SHOULD | JSON-RPC method where parsed. |
 | tool_name | string | SHOULD | From `tools/call` or `tools/list` payload. |
-| payload | object | SHOULD | The JSON-RPC request or result face; [ADR-0007](adr/0007-schema-version-2.md) and [ADR-0008](adr/0008-dedupe-key-migration-2-1.md) version it. Absent on identity-only rows. |
+| payload | object | SHOULD | The row's JSON-RPC content: one member on raw-frame rows; the named `request` and `result` members on merged session rows ([ADR-0007](adr/0007-schema-version-2.md); `schema_version` 2.0 and later reads `payload.request` and `payload.result`); [ADR-0008](adr/0008-dedupe-key-migration-2-1.md) versions the key change. Absent on identity-only rows. |
 | cap_fingerprint | string | SHOULD | Capability fingerprint; absent in opaque mode without plaintext. |
 | protocol_version | string | SHOULD | `MCP-Protocol-Version` header value where observed. |
 | session_id | string | SHOULD | `Mcp-Session-Id` header or pipe channel key. |
