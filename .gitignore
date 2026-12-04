@@ -26,3 +26,7 @@ tmp/
 
 # Quarto build output (regenerated; never committed)
 site/_site/
+
+# interpreter residue
+__pycache__/
+*.pyc
