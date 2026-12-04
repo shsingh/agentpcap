@@ -72,4 +72,6 @@ capabilities, when.
 Early development, specification-first. The canonical specification is
 [`docs/spec.md`](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md)
 and renders in CI. The implementation builds to it in Rust with eBPF
-via aya; the evaluation fleet is the first milestone.
+via aya. The `2026.01-rc1` evaluation gate shipped on 2026-12-01: all
+six measurements pass (the table above). The `2026.01` availability
+gate is next.

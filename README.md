@@ -207,7 +207,9 @@ shadow-discovery recall, tap overhead (against the sub-3% published
 figure), transport-coverage matrix, ledger fidelity on capability
 drift, unidentified-flow triage precision, and gate-handoff latency.
 The harness runs in Python under `eval/` and consumes only the CLI and
-export surfaces. Current phase: evaluation fleet build.
+export surfaces. Current phase: the `2026.01-rc1` evaluation gate
+shipped ([the gate report](releases/2026.01-rc1.md)). The next gate is
+the `2026.01` general-availability gate.
 
 ## Contributing
 
