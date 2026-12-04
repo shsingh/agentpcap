@@ -86,7 +86,7 @@ The instrument is one binary with six components:
 
 - **Ledger writer**: appends session events to the per-host (or per-node) ledger (Section 7).
 
-- **Operator CLI**: `record`, `report`, `diff`, `export` subcommands (Section 9).
+- **Operator CLI**: `tap`, `record`, `report`, `diff`, `export` subcommands (Section 9).
 
 The data path:
 
@@ -115,11 +115,13 @@ The event record is the project's interface contract; both deployment topologies
 | event | string | MUST | `init`, `tools-list`, `tools-call`, `notify`, `a2a-handoff`, `unidentified`, `other`. |
 | method | string | SHOULD | JSON-RPC method where parsed. |
 | tool_name | string | SHOULD | From `tools/call` or `tools/list` payload. |
+| payload | object | SHOULD | The row's JSON-RPC content: one member on raw-frame rows; the named `request` and `result` members on merged session rows ([ADR-0007](adr/0007-schema-version-2.md); `schema_version` 2.0 and later reads `payload.request` and `payload.result`); [ADR-0008](adr/0008-dedupe-key-migration-2-1.md) versions the key change. Absent on identity-only rows. |
 | cap_fingerprint | string | SHOULD | Capability fingerprint; absent in opaque mode without plaintext. |
 | protocol_version | string | SHOULD | `MCP-Protocol-Version` header value where observed. |
 | session_id | string | SHOULD | `Mcp-Session-Id` header or pipe channel key. |
 | peer | string | MUST | Remote five-tuple or pipe pair id. |
 | dedup | string | MUST | Coexistence deduplication key (Section 11). |
+| source | string | MUST | The capture path that recorded the event: `tap`, `export`, or build-reuse ingest (Section 11). |
 | evidence | array | SHOULD | Header, SNI, DNS, or timing features that drove classification. |
 
 The event record carries the tool call's method, arguments, and result. Payload content rides the record: capture runs in attributed mode by default (Section 8), and retention or redaction are operator settings. A build MAY add redacted diagnostic fields; the schema MUST then note the redaction rule.
@@ -164,16 +166,17 @@ Attributed mode is the default. The TLS-boundary collector (C002) captures plain
 
 ## 9. Operator CLI
 
-Four subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
+Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 
 | Subcommand | Contract |
 |---|---|
-| `agentpcap record` | Default service face: collectors running, ledger appending, event stream exportable. |
-| `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output JSON Lines by default, table with `--table`. |
+| `agentpcap tap` | Default service face: collectors running, ledger appending, event stream exportable. Options: `--ledger <path>`, `--duration <seconds>` (default 60; `0` runs unbounded), `--cgroup <id>`, `--mode opaque`. |
+| `agentpcap record` | Ingest face: appends JSON Lines events from stdin to the ledger. `--source` sets the record's capture path in the `source` field (Section 11); otherwise the input must supply that field. |
+| `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output is JSON Lines. |
 | `agentpcap diff` | Compares two report sets and emits capability drift events: new tools, changed tool descriptions, removed tools, re-scoped servers. |
-| `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; supports a ledger segment or live follow. |
+| `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; a ledger segment or live follow. |
 
-The CLI MUST NOT write to the ledger except through the `record` writer.
+The CLI writes to the ledger only through the ledger writer (Section 7).
 
 ## 10. Deployment
 
