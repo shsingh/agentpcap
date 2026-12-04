@@ -125,8 +125,11 @@ The commands below are the specified interface; the binary builds to
 them (spec, Sections 4 to 10).
 
 ```bash
-# the default service face: collectors running, ledger appending
+# the ingest face: append JSON Lines events from stdin
 agentpcap record --ledger /var/lib/agentpcap/ledger.jsonl
+
+# the default service face: collectors running, ledger appending
+agentpcap tap --ledger /var/lib/agentpcap/ledger.jsonl --duration 0
 
 # who called what, with which capabilities, when
 agentpcap report --ledger /var/lib/agentpcap/ledger.jsonl | jq 'select(.verdict=="mcp")'
@@ -135,7 +138,7 @@ agentpcap report --ledger /var/lib/agentpcap/ledger.jsonl | jq 'select(.verdict=
 agentpcap diff --before monday.jsonl --after friday.jsonl
 
 # the event stream to the policy gate or the estate collector
-agentpcap export --follow
+agentpcap export --ledger /var/lib/agentpcap/ledger.jsonl --follow
 ```
 
 ## Specification
