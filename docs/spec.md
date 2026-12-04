@@ -86,7 +86,7 @@ The instrument is one binary with six components:
 
 - **Ledger writer**: appends session events to the per-host (or per-node) ledger (Section 7).
 
-- **Operator CLI**: `record`, `report`, `diff`, `export` subcommands (Section 9).
+- **Operator CLI**: `tap`, `record`, `report`, `diff`, `export` subcommands (Section 9).
 
 The data path:
 
@@ -166,16 +166,17 @@ Attributed mode is the default. The TLS-boundary collector (C002) captures plain
 
 ## 9. Operator CLI
 
-Four subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
+Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 
 | Subcommand | Contract |
 |---|---|
-| `agentpcap record` | Default service face: collectors running, ledger appending, event stream exportable. |
-| `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output JSON Lines by default, table with `--table`. |
+| `agentpcap tap` | Default service face: collectors running, ledger appending, event stream exportable. Options: `--ledger <path>`, `--duration <seconds>` (default 60; `0` runs unbounded), `--cgroup <id>`, `--mode opaque`. |
+| `agentpcap record` | Ingest face: appends JSON Lines events from stdin to the ledger. `--source` sets the record's capture path in the `source` field (Section 11); otherwise the input must supply that field. |
+| `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output is JSON Lines. |
 | `agentpcap diff` | Compares two report sets and emits capability drift events: new tools, changed tool descriptions, removed tools, re-scoped servers. |
-| `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; supports a ledger segment or live follow. |
+| `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; a ledger segment or live follow. |
 
-The CLI MUST NOT write to the ledger except through the `record` writer.
+The CLI writes to the ledger only through the ledger writer (Section 7).
 
 ## 10. Deployment
 

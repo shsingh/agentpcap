@@ -30,7 +30,7 @@ issue task, tests in the same change, merge via pull request.
 
 | Path | Purpose |
 | --- | --- |
-| `crates/agentpcap/` | operator CLI (`record`, `report`); subcommands grow on the ladder |
+| `crates/agentpcap/` | operator CLI (`tap`, `record`, `report`, `export`, `diff`); subcommands grow on the ladder |
 | `crates/ledger/` | the append-only, prev-hash-chained JSONL writer, verifier and conformance runner |
 | `crates/events/` | the versioned event record — the interface contract |
 | `crates/collector/` | the pipe collector's userspace half: wire format, match, tap |
