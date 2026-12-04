@@ -1,5 +1,6 @@
 ---
 title: "AGENTS"
+description: "The working agreement for coding agents on agentpcap: TDD discipline, signed commits, release lanes and the spec-first conventions."
 ---
 
 # Agents and contributors
