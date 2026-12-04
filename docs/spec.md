@@ -115,11 +115,13 @@ The event record is the project's interface contract; both deployment topologies
 | event | string | MUST | `init`, `tools-list`, `tools-call`, `notify`, `a2a-handoff`, `unidentified`, `other`. |
 | method | string | SHOULD | JSON-RPC method where parsed. |
 | tool_name | string | SHOULD | From `tools/call` or `tools/list` payload. |
+| payload | object | SHOULD | The JSON-RPC request or result face; [ADR-0007](adr/0007-schema-version-2.md) and [ADR-0008](adr/0008-dedupe-key-migration-2-1.md) version it. Absent on identity-only rows. |
 | cap_fingerprint | string | SHOULD | Capability fingerprint; absent in opaque mode without plaintext. |
 | protocol_version | string | SHOULD | `MCP-Protocol-Version` header value where observed. |
 | session_id | string | SHOULD | `Mcp-Session-Id` header or pipe channel key. |
 | peer | string | MUST | Remote five-tuple or pipe pair id. |
 | dedup | string | MUST | Coexistence deduplication key (Section 11). |
+| source | string | MUST | The capture path that recorded the event: `tap`, `export`, or build-reuse ingest (Section 11). |
 | evidence | array | SHOULD | Header, SNI, DNS, or timing features that drove classification. |
 
 The event record carries the tool call's method, arguments, and result. Payload content rides the record: capture runs in attributed mode by default (Section 8), and retention or redaction are operator settings. A build MAY add redacted diagnostic fields; the schema MUST then note the redaction rule.
