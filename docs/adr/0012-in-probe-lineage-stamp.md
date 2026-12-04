@@ -60,7 +60,10 @@ spawned child at two faces: the map resolution and the ledger row.
   raw-mmap receipts name it: the frozen producer_pos beside a zero
   header). The cells ride a throwaway first commit and fresh-path
   retries; the receipts name the attempts. The wake face stays a
-  kernel face of this host, never a product defect face.
+  kernel face of this host, never a product defect face. The
+  consumer's boundary defense against this face rides
+  [0013](0013-ring-consumer-boundary.md) (the tap owns the ring
+  consumer's boundary, PR #128).
 - The fork feed and the write-probe lookup ride the forking task's
   group leader as the parent. A `CLONE_PARENT` fork shares the
   caller's parent, so the tracepoint's own parent face answers the

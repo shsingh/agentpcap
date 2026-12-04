@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-29
-- Supersedes: nothing (extends ADR-0009's wire face, issue #95)
+- Supersedes: [0009](0009-wire-sample-layout-v4-comm.md)'s 288-byte wire face in part (extends it to 304; issue #95's rule carries)
 - Issues: #76 (in-probe fd resolution), #32 (the 2026.01-rc1 gate)
 
 ## Context
@@ -55,7 +55,8 @@ task_struct.files (+1848) -> files_struct.fdt (+32)
   the pop window keys its rows with the channel the syscall named.
 - The eBPF helper reads ride `bpf_probe_read_kernel` on the task
   obtained with `bpf_get_current_task_btf`; the same-namespace
-  translation face (ADR-0009) does not gate these reads — the fields
+  translation face (the pid-ns identity face, issue #106 / PR #107)
+  does not gate these reads — the fields
   ride the writer's own data.
 - The offsets ride the live kernel: a kernel upgrade that moves any
   of the seven fields makes the cell re-verify (P114's live-cell face)
