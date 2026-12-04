@@ -212,4 +212,4 @@ The surveyed systems answer most of this question, one class at a time: gateways
 
 [29] https://arxiv.org/abs/2611.23074 — Runtime Verification of Multiple Natural Language Criteria for Agent Governance
 
-[30] https://github.com/aya-rs/aya — aya: an eBPF library for the Rust programming language (Apache-2.0)
+[30] https://github.com/aya-rs/aya — aya: an eBPF library for the Rust programming language (MIT OR Apache-2.0)
