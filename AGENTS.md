@@ -17,8 +17,8 @@ heading anchors (never bare section numbers, never `.pdf` references, never
 
 agentpcap is a read-only, host-native observability surface for agent
 tool calls: the eBPF probe and the pipe collector capture what agents
-say to their tools (MCP over stdio pipes; the wire class lands on the
-2026.01-alpha2 lane), append it to a hash-chained JSONL ledger, and the
+say to their tools (MCP over stdio pipes; the socket and TLS-boundary
+collectors shipped with the 2026.01-alpha2 gate), append it to a hash-chained JSONL ledger, and the
 operator answers "who called what with which capabilities" with one
 command. The tool is an instrument, not a gatekeeper: it changes no path
 writes and takes no decisions.
@@ -139,9 +139,13 @@ workflow, a fixture layout) **or removes/changes one**. Records live in
 `docs/adr/`, numbered sequentially, one decision per file; accepted
 records are immutable and are superseded, never rewritten.
 
-Current records: [0000 — the ADR process](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0000-architecture-decision-records.md)
-· [0001 — foundational decisions](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0001-foundational-decisions.md)
-· [0002 — release gates and evaluation scenarios](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md).
+Current records: the full list lives in
+[`docs/adr/`](https://github.com/shsingh/agentpcap/tree/main/docs/adr/)
+— the process record [0000](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0000-architecture-decision-records.md),
+the foundational decisions [0001](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0001-foundational-decisions.md),
+and the release gates [0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md)
+are the standing three; the wire, schema, TLS, fd, lineage and ring
+records carry their own numbers next to them.
 
 Release signing and provenance are **normative in the specification**
 ([§17.1](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)), not an ADR: the tag is signed, every release asset carries SLSA v1.0

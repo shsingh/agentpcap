@@ -1,5 +1,6 @@
 ---
 title: Contributing
+description: "How to contribute to agentpcap: the acceptance suite, the RED-to-GREEN working pair, dependency rules and the review flow."
 ---
 
 The project welcomes contributions. The working agreement lives in

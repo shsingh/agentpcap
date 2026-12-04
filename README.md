@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/shsingh/agentpcap/blob/main/LICENSE) [![agentpcap site](https://img.shields.io/website?down_message=offline&up_message=live&url=https%3A%2F%2Fagentpcap.kalatopi.sh%2F&label=site)](https://agentpcap.kalatopi.sh/) [![GitHub commit activity](https://img.shields.io/github/commit-activity/m/shsingh/agentpcap.svg)](https://github.com/shsingh/agentpcap/graphs/commit-activity) [![GitHub Release](https://img.shields.io/github/v/release/shsingh/agentpcap?include_prereleases)](https://github.com/shsingh/agentpcap/releases)
 
-[![agentpcap pre-commit.ci status](https://results.pre-commit.ci/badge/github/shsingh/agentpcap/main.svg)](https://results.pre-commit.ci/latest/github/shsingh/agentpcap/main) [![Dependency Review](https://github.com/shsingh/agentpcap/actions/workflows/dependency-review.yml/badge.svg)](https://github.com/shsingh/agentpcap/actions/workflows/dependency-review.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/shsingh/agentpcap?label=OpenSSF%20Scorecard&style=flat)](https://scorecard.dev/viewer/?uri=github.com/shsingh/agentpcap) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16971/badge.svg)](https://www.bestpractices.dev/projects/16971) [![SLSA Build Level 2](https://img.shields.io/badge/SLSA-Build%20Level%202-3D577A)](https://github.com/shsingh/agentpcap/attestations)
+[![agentpcap pre-commit.ci status](https://results.pre-commit.ci/badge/github/shsingh/agentpcap/main.svg)](https://results.pre-commit.ci/latest/github/shsingh/agentpcap/main) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/shsingh/agentpcap?label=OpenSSF%20Scorecard&style=flat)](https://scorecard.dev/viewer/?uri=github.com/shsingh/agentpcap) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16971/badge.svg)](https://www.bestpractices.dev/projects/16971) [![SLSA Build Level 2](https://img.shields.io/badge/SLSA-Build%20Level%202-3D577A)](https://github.com/shsingh/agentpcap/attestations)
 
 A read-only, protocol-aware tap for agent tool calls. It observes the
 socket and pipe boundaries of the Model Context Protocol (MCP) and
@@ -38,7 +38,7 @@ missed.
 |---|---|---|---|---|
 | M001 shadow-discovery recall | passes the planted known and shadow classes; the deciding figure under the gate rule | recall `1.0` on both classes (known 3/3, shadow 2/2); the header baseline answers `0` on stdio, the active probe returns the same bytes | PASS | [PR #110](https://github.com/shsingh/agentpcap/pull/110) merged `8fa8f71`, transcripts on [issue #26](https://github.com/shsingh/agentpcap/issues/26) |
 | M002 tap overhead | `≤ 3.0%` CPU (the published figure) | CPU `2.164%`, wall delta `−0.23%` at 750 rows for 750 frames; measured on the release binary per ADR-0002 | PASS | [PR #111](https://github.com/shsingh/agentpcap/pull/111) merged `dbe8c70`, transcript on [issue #25](https://github.com/shsingh/agentpcap/issues/25) |
-| M003 transport coverage | the four transports at full pass, zero gaps | stdio, streamable-HTTP-over-TLS, legacy SSE (the two-connection contract), a2a — all covered, four real exchanges | PASS | [PR #90](https://github.com/shsingh/agentpcap/pull/90) merged `7c3abc9`; [PR #114](https://github.com/shsingh/agentpcap/pull/114) merged `e87fec7`; the harness dispatch face rides [PR #117](https://github.com/shsingh/agentpcap/pull/117) |
+| M003 transport coverage | the four transports at full pass, zero gaps | stdio, streamable-HTTP-over-TLS, legacy SSE (the two-connection contract), a2a — all covered, four real exchanges | PASS | [PR #90](https://github.com/shsingh/agentpcap/pull/90) merged `7c3abc9`; [PR #114](https://github.com/shsingh/agentpcap/pull/114) merged `e87fec7`; the harness dispatch fix is [PR #117](https://github.com/shsingh/agentpcap/pull/117) |
 | M004 ledger fidelity | drift events match the injected change set exactly (kind-for-kind, name-for-name, fingerprint-for-fingerprint) | exact match; the cross-host and between-captures faces ride C121/C122 | PASS | [PR #91](https://github.com/shsingh/agentpcap/pull/91) merged `044cc2c`; [PR #87](https://github.com/shsingh/agentpcap/pull/87) merged `ba7e2e8` |
 | M005 triage precision | row precision `1.0`, false-positive rate `0.0` | `1.0` / `0.0`; the decoy label catches the metadata catalog, never the tap | PASS | [PR #94](https://github.com/shsingh/agentpcap/pull/94) |
 | M006 gate-handoff latency | `≤ 2.0 s` (the criteria budget) | `≈0.02–0.04 s` with margin; the poller `stop()`-joins, no torn tail | PASS | [PR #97](https://github.com/shsingh/agentpcap/pull/97) |
@@ -167,7 +167,7 @@ renders to text, HTML and PDF artifacts in CI.
 | Source ledger (every citation, grouped) | [`docs/references.md`](docs/references.md) |
 | Foundational decisions | [`docs/adr/0001-foundational-decisions.md`](docs/adr/0001-foundational-decisions.md) — index at [`docs/adr/0000-architecture-decision-records.md`](docs/adr/0000-architecture-decision-records.md) |
 | Release gates | [`docs/adr/0002-release-gates.md`](docs/adr/0002-release-gates.md) |
-| Build board | [agentpcap — Roadmap & Build Board](https://github.com/users/shsingh/projects/7) — 23 cards, one per build item, grouped by gate |
+| Build board | [agentpcap — Roadmap & Build Board](https://github.com/users/shsingh/projects/7) — one card per build item, grouped by gate |
 | Roadmap (the gates as issues) | [`/roadmap.html`](https://agentpcap.kalatopi.sh/roadmap.html) on the site |
 
 ## Deployment
@@ -207,7 +207,9 @@ shadow-discovery recall, tap overhead (against the sub-3% published
 figure), transport-coverage matrix, ledger fidelity on capability
 drift, unidentified-flow triage precision, and gate-handoff latency.
 The harness runs in Python under `eval/` and consumes only the CLI and
-export surfaces. Current phase: evaluation fleet build.
+export surfaces. Current phase: the `2026.01-rc1` evaluation gate
+shipped ([the gate report](releases/2026.01-rc1.md)). The next gate is
+the `2026.01` general-availability gate.
 
 ## Contributing
 

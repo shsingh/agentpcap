@@ -1,5 +1,6 @@
 ---
 title: Security
+description: "How to report a vulnerability in agentpcap: the private advisories channel, the supported faces and the disclosure expectations."
 ---
 
 ## Reporting a vulnerability
