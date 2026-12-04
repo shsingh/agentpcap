@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/shsingh/agentpcap/blob/main/LICENSE) [![agentpcap site](https://img.shields.io/website?down_message=offline&up_message=live&url=https%3A%2F%2Fagentpcap.kalatopi.sh%2F&label=site)](https://agentpcap.kalatopi.sh/) [![GitHub commit activity](https://img.shields.io/github/commit-activity/m/shsingh/agentpcap.svg)](https://github.com/shsingh/agentpcap/graphs/commit-activity) [![GitHub Release](https://img.shields.io/github/v/release/shsingh/agentpcap?include_prereleases)](https://github.com/shsingh/agentpcap/releases)
 
-[![agentpcap pre-commit.ci status](https://results.pre-commit.ci/badge/github/shsingh/agentpcap/main.svg)](https://results.pre-commit.ci/latest/github/shsingh/agentpcap/main) [![Dependency Review](https://github.com/shsingh/agentpcap/actions/workflows/dependency-review.yml/badge.svg)](https://github.com/shsingh/agentpcap/actions/workflows/dependency-review.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/shsingh/agentpcap?label=OpenSSF%20Scorecard&style=flat)](https://scorecard.dev/viewer/?uri=github.com/shsingh/agentpcap) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16971/badge.svg)](https://www.bestpractices.dev/projects/16971) [![SLSA Build Level 2](https://img.shields.io/badge/SLSA-Build%20Level%202-3D577A)](https://github.com/shsingh/agentpcap/attestations)
+[![agentpcap pre-commit.ci status](https://results.pre-commit.ci/badge/github/shsingh/agentpcap/main.svg)](https://results.pre-commit.ci/latest/github/shsingh/agentpcap/main) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/shsingh/agentpcap?label=OpenSSF%20Scorecard&style=flat)](https://scorecard.dev/viewer/?uri=github.com/shsingh/agentpcap) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16971/badge.svg)](https://www.bestpractices.dev/projects/16971) [![SLSA Build Level 2](https://img.shields.io/badge/SLSA-Build%20Level%202-3D577A)](https://github.com/shsingh/agentpcap/attestations)
 
 A read-only, protocol-aware tap for agent tool calls. It observes the
 socket and pipe boundaries of the Model Context Protocol (MCP) and
@@ -207,7 +207,9 @@ shadow-discovery recall, tap overhead (against the sub-3% published
 figure), transport-coverage matrix, ledger fidelity on capability
 drift, unidentified-flow triage precision, and gate-handoff latency.
 The harness runs in Python under `eval/` and consumes only the CLI and
-export surfaces. Current phase: evaluation fleet build.
+export surfaces. Current phase: the `2026.01-rc1` evaluation gate
+shipped ([the gate report](releases/2026.01-rc1.md)). The next gate is
+the `2026.01` general-availability gate.
 
 ## Contributing
 

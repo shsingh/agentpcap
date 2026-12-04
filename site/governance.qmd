@@ -1,5 +1,6 @@
 ---
 title: Governance
+description: "agentpcap governance: the read-only invariant, the signed releases with SLSA Build Level 2 attestations, the supply-chain verification runbook and the licence posture."
 ---
 
 ## Maintainer
@@ -44,14 +45,14 @@ and are superseded only by newer ones.
 
 Most slices are leaf-sized — the issue plus its linked spec sections are
 the design record. Release signing and provenance are
-[normative in the specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)
-(§17.1), not an ADR.
+[normative in the specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance),
+the release-signing section, not an ADR.
 
 ## Supply chain: SLSA provenance and attestation
 
 Every release asset carries **SLSA build provenance**, generated keylessly
 in-job by GitHub Artifact Attestations
-([spec §17.1](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)):
+([the specification's release-signing section](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)):
 Sigstore-signed, bound to this repository's OID issuer, published to the
 public attestation log. The build configuration is Build Level 2
 (ephemeral, source-declared, hosted runners); Build Level 3 arrives when
