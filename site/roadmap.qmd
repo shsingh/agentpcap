@@ -2,7 +2,7 @@
 title: Roadmap
 ---
 
-The build-out runs in three gates. One gate = one named milestone: it ships
+The build-out runs in four gates. One gate = one named milestone: it ships
 when its scenarios pass and their evidence posts ([ADR-0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md)).
 The live board carries the same set of cards:
 [agentpcap — Roadmap & Build Board](https://github.com/users/shsingh/projects/7).
@@ -26,9 +26,12 @@ through [PR #126](https://github.com/shsingh/agentpcap/pull/126), and
 the ring wake face through [PR
 #128](https://github.com/shsingh/agentpcap/pull/128)
 ([#127](https://github.com/shsingh/agentpcap/issues/127)). The gate PR
-carries the release notes; the signed tag `2026.01-rc1` and the
-attested build follow the merge. The general-availability gate
-(`2026.01`) starts next.
+carried the release notes. `2026.01-rc1` shipped on 2026-12-01: the
+signed tag pinned the gate PR's merge commit, both Linux release assets
+published, and the SLSA Build Level 2 attestations verify per artifact
+([the attestation
+log](https://github.com/shsingh/agentpcap/attestations)). The
+general-availability gate (`2026.01`) is next.
 
 ## Release gates
 
@@ -37,6 +40,7 @@ attested build follow the merge. The general-availability gate
 | 2026.01-alpha1 | one lab host, one stdio MCP client and server | ledger chain verifies after rotation; no path writes; tool messages present in the ledger |
 | 2026.01-alpha2 | the fleet plus remote Streamable HTTP, attributed mode active on every host | M003 coverage matrix; M004 capability drift |
 | 2026.01-rc1 | full fleet with seeded shadow deployments | M001 recall, M002 overhead delta, M003 full matrix, M004 fidelity, M005 triage precision, M006 handoff latency — gate rule: M001 passing with M003 at M002 cost |
+| 2026.01 | general availability | the scenario and the measure land with the gate's own release PR |
 
 ## 2026.01-alpha1 — MVP: the stdio class, end to end
 
