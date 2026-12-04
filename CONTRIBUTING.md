@@ -71,8 +71,11 @@ cargo test                                          # unit suite
 pre-commit run --all-files                          # the hook set CI runs
 ```
 
-The Rust suite arrives with the first implementation slice; until then
-the hook set runs on every PR. The repo is dependency-first-principles:
+Contributors must run cargo fmt, clippy and test for each PR and provide
+run receipts; CI runs the pre-commit hook set. The kernel-adjacent
+cells run on the
+build VM; their receipts post on the gate issues. The repo is
+dependency-first-principles:
 new dependencies need the justification in the PR body.
 
 ## CI on every pull request

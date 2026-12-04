@@ -139,9 +139,13 @@ workflow, a fixture layout) **or removes/changes one**. Records live in
 `docs/adr/`, numbered sequentially, one decision per file; accepted
 records are immutable and are superseded, never rewritten.
 
-Current records: [0000 — the ADR process](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0000-architecture-decision-records.md)
-· [0001 — foundational decisions](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0001-foundational-decisions.md)
-· [0002 — release gates and evaluation scenarios](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md).
+Current records: the full list lives in
+[`docs/adr/`](https://github.com/shsingh/agentpcap/tree/main/docs/adr/)
+— the process record [0000](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0000-architecture-decision-records.md),
+the foundational decisions [0001](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0001-foundational-decisions.md),
+and the release gates [0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md)
+are the standing three; the wire, schema, TLS, fd, lineage and ring
+records carry their own numbers next to them.
 
 Release signing and provenance are **normative in the specification**
 ([§17.1](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)), not an ADR: the tag is signed, every release asset carries SLSA v1.0
