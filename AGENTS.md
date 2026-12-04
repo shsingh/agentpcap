@@ -17,8 +17,8 @@ heading anchors (never bare section numbers, never `.pdf` references, never
 
 agentpcap is a read-only, host-native observability surface for agent
 tool calls: the eBPF probe and the pipe collector capture what agents
-say to their tools (MCP over stdio pipes; the wire class lands on the
-2026.01-alpha2 lane), append it to a hash-chained JSONL ledger, and the
+say to their tools (MCP over stdio pipes; the socket and TLS-boundary
+collectors shipped with the 2026.01-alpha2 gate), append it to a hash-chained JSONL ledger, and the
 operator answers "who called what with which capabilities" with one
 command. The tool is an instrument, not a gatekeeper: it changes no path
 writes and takes no decisions.
