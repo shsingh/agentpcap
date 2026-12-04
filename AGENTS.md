@@ -217,7 +217,7 @@ see [`SECURITY.md`](SECURITY.md).
 - **Capture scope is contractual.** Attributed capture (method,
   arguments, results) is the default; the ledger records the mode that
   produced every event. Silently narrowing or widening capture is
-  review-blocking (spec §8 Modes).
+  review-blocking ([spec §8 Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes)).
 - **No personal-infrastructure references.** This is a public repository:
   issues, PR bodies, commit messages and code carry no local paths,
   private tooling, or environment specifics — abstract wording only.

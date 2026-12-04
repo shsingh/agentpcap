@@ -2,7 +2,9 @@
 
 Status: accepted (extends [0005](0005-wire-sample-layout-v3-socket-class.md);
 0003/0004's payload-face contract and 0005's class-from-queue face stay
-in force; the 272-byte sample face grows to 288)
+in force; the 272-byte sample face grows to 288). The 288-byte face is
+superseded in part by [0011](0011-in-probe-fd-resolution.md), which
+grows the wire sample to 304 (wire v5).
 
 ## Context
 

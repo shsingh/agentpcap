@@ -4,7 +4,7 @@ Status: accepted (extends [0005](0005-wire-sample-layout-v3-socket-class.md); 00
 
 ## Context
 
-The wire class gains the TLS-boundary collector (spec section 8/Modes:
+The wire class gains the TLS-boundary collector ([spec section 8](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes)/Modes:
 attributed capture without TLS termination). Two kernel facts force
 the design on the build VM's kernel 7.2.12:
 

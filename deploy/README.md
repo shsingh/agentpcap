@@ -1,6 +1,6 @@
 # deploy/README.md — the placement faces and their capability sets.
 
-Spec: docs/spec.md#10-deployment. Both topologies run the same binary
+Spec: [docs/spec.md](../docs/spec.md#10-deployment). Both topologies run the same binary
 and emit the same event schema. A consumer tells the records apart only
 by their fields, never by topology.
 

@@ -7,7 +7,7 @@ force)
 
 ## Context
 
-The alpha2 wire class adds the socket collector (spec section 5): eBPF
+The alpha2 wire class adds the socket collector ([spec section 5](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage)): eBPF
 observe of the socket boundary, filtered by cgroup and process lineage,
 five-tuple flow records keyed to one session face. The pipe-class
 sample already carries `pid`, `ppid`, `len`, `fd` and the first payload
