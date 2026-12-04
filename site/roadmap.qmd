@@ -1,5 +1,6 @@
 ---
 title: Roadmap
+description: "The agentpcap release gates as shipped issues: alpha1, alpha2 and the rc1 evaluation gate shipped; the 2026.01 availability gate is next."
 ---
 
 The build-out runs in three gates. One gate = one named milestone: it ships
@@ -9,10 +10,10 @@ The live board carries the same set of cards:
 
 ## Current phase
 
-`2026.01-rc1` gate evidence complete: the six-measurement set ran on the
-build VM — M001 recall `1.0` on the seeded fleet, M002 overhead under
-the 3% figure at `2.164%` CPU / `−0.23%` wall, M003's matrix answering
-four covered transports with zero gaps, M004 fidelity
+`2026.01-rc1` gate evidence is complete. The six-measurement set ran on
+the build VM: M001 recall `1.0` on the seeded fleet, M002 overhead
+under the 3% figure at `2.164%` CPU / `−0.23%` wall, M003's matrix
+answering four covered transports with zero gaps, M004 fidelity
 kind-for-kind, M005 precision `1.0`, M006 handoff at `≈0.02–0.04 s`
 against the 2-second budget ([the gate
 report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md),

@@ -1,5 +1,6 @@
 ---
 title: Design
+description: "How agentpcap captures agent tool calls: an eBPF socket collector, a TLS-boundary collector and a pipe collector feeding one reassembler and one hash-chained ledger."
 ---
 
 ## Components
