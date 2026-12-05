@@ -118,7 +118,19 @@ fn main() -> ExitCode {
             flag(&args[1..], "--source", true),
         ),
         (Some("report"), Some(path)) => report(PathBuf::from(path)),
-        (Some("verify"), Some(path)) => verify(PathBuf::from(path)),
+        (Some("verify"), Some(path)) => {
+            // the misuse face: verify takes exactly `--ledger <path>` —
+            // a misspelled or foreign option answers the usage before
+            // the file opens (the round-1 option face)
+            if args.len() != 3
+                || args[1] != "--ledger"
+                || args.iter().skip(2).any(|a| a.starts_with("--") && a != "--ledger")
+            {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+            verify(PathBuf::from(path))
+        },
         (Some("tap"), Some(path)) => {
             // the misuse face: `--cgroup` present without a valid
             // cgroup id never silently widens capture — the value
@@ -298,6 +310,15 @@ fn report(path: PathBuf) -> ExitCode {
 /// torn tail, absent file — is the exit-1 answer on stderr, and the
 /// ledger itself never changes under verify.
 fn verify(path: PathBuf) -> ExitCode {
+    // the read rides the access log like every other read face (spec
+    // section 7: ledger access MUST be logged): the `agentpcap.verify`
+    // entry lands before any verification parse, so a tampered or torn
+    // ledger's read still names its actor — the runs that matter for
+    // the audit trail
+    if let Err(e) = agentpcap_ledger::log_access(&path, "agentpcap.verify") {
+        eprintln!("agentpcap verify: {e}");
+        return ExitCode::FAILURE;
+    }
     match agentpcap_ledger::verify_chain(&path) {
         Ok(n) => {
             println!("{n} record(s)");

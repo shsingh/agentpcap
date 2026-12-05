@@ -175,7 +175,7 @@ Six subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 | `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output is JSON Lines. |
 | `agentpcap diff` | Compares two report sets and emits capability drift events: new tools, changed tool descriptions, removed tools, re-scoped servers. |
 | `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; a ledger segment or live follow. |
-| `agentpcap verify` | Integrity face: re-walks the ledger's hash chain (Section 7) and prints the record count; exits 1 with the failure face on a tampered, broken, or torn ledger, and writes nothing to the ledger. |
+| `agentpcap verify` | Integrity face: re-walks the ledger's hash chain (Section 7) and prints the record count; exits 1 with the failure face on a tampered, broken, or torn ledger; exits 2 on misuse (only `--ledger <path>` answers). The face checks the links inside the supplied file — edits to the final record or removed trailing records ride outside it, and a stronger claim rides the operator's retained count or hash. The run writes nothing to the ledger and logs its read in the adjacent access log (Section 7). |
 
 The CLI writes to the ledger only through the ledger writer (Section 7).
 

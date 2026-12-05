@@ -12,7 +12,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufWriter, Write};
+use std::io::{BufReader, BufWriter, BufRead, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -111,18 +111,98 @@ pub(crate) fn chain_of(lines: &[&str]) -> Result<(), LedgerError> {
 /// Verify a single ledger file. Returns the record count and the hash
 /// of the last record body.
 fn check(path: &Path) -> Result<(usize, String), LedgerError> {
-    let data = fs::read(path)?;
-    if data.is_empty() {
-        return Ok((0, String::new()));
+    // the streaming walk: a ledger handed to the operator can ride any
+    // size, and the check reads line by line — the memory face stays
+    // O(record), never O(file) (the Greptile round-2 receipt)
+    const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+    let f = fs::File::open(path)?;
+    let mut r = std::io::BufReader::new(f);
+    let mut expected = String::new();
+    let mut count: usize = 0;
+    let mut last_body = String::new();
+    loop {
+        // the bounded face: one line at a time, cap-checked bite by
+        // bite — a path like /dev/zero answers the parse face instead
+        // of owning the machine's memory, and the memory face stays
+        // O(record), never O(file)
+        let mut chunk: Vec<u8> = Vec::with_capacity(8192);
+        let mut hit_newline = false;
+        while !hit_newline {
+            let buf = r.fill_buf()?;
+            if buf.is_empty() {
+                break;
+            }
+            if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+                chunk.extend_from_slice(&buf[..pos]);
+                let consumed = pos + 1;
+                r.consume(consumed);
+                hit_newline = true;
+            } else {
+                chunk.extend_from_slice(buf);
+                let taken = buf.len();
+                r.consume(taken);
+                if chunk.len() > MAX_LINE_BYTES {
+                    // the record ceiling landed without a newline: the
+                    // file carries something that is not a record
+                    return Err(LedgerError::Format(count));
+                }
+            }
+        }
+        if !hit_newline {
+            if chunk.is_empty() {
+                break;
+            }
+            // the file's final line never terminated: crash mid-append
+            return Err(LedgerError::TornTail);
+        }
+        let line = String::from_utf8_lossy(&chunk).into_owned();
+        if line.is_empty() {
+            // same face the in-memory walk carried: a blank line is
+            // not a JSON object
+            return Err(LedgerError::Format(count));
+        }
+        let v: Value = serde_json::from_str(&line).map_err(|_| LedgerError::Format(count))?;
+        let got = v["prev"].as_str().unwrap_or_default().to_string();
+        if count == 0 {
+            let valid_carry = got.len() == 16 && got.chars().all(|c| c.is_ascii_hexdigit());
+            if !got.is_empty() && !valid_carry {
+                return Err(LedgerError::ChainBreak(0));
+            }
+        } else if got != expected {
+            return Err(LedgerError::ChainBreak(count));
+        }
+        expected = trunc(&line);
+        count += 1;
+        last_body = line;
     }
-    if data.last() != Some(&b'\n') {
-        return Err(LedgerError::TornTail);
+    Ok((count, if last_body.is_empty() { String::new() } else { trunc(&last_body) }))
+}
+
+/// Log one ledger access in the adjacent append-only access log
+/// (spec section 7: actor, time, scope). The entry lands before any
+/// verification parse, so a tampered or torn ledger's read still
+/// names its actor — the runs that matter for the audit trail. The
+/// ledger file itself is touched only by the adjacent log.
+pub fn log_access(path: &Path, actor: &str) -> Result<(), LedgerError> {
+    if !path.exists() {
+        // no ledger bytes were read: the absent path answers without
+        // an entry (the same face every other read face answers)
+        return Ok(());
     }
-    let text = String::from_utf8_lossy(&data);
-    let lines: Vec<&str> = text.trim_end_matches('\n').split('\n').collect();
-    chain_of(&lines)?;
-    let last = lines[lines.len() - 1];
-    Ok((lines.len(), trunc(last)))
+    let mut log = path.to_path_buf().into_os_string();
+    log.push(".access.log");
+    let entry = json!({
+        "actor": actor,
+        "ts": now_rfc3339(),
+        "scope": path.display().to_string(),
+    });
+    let mut f = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(PathBuf::from(log))?;
+    f.write_all(serde_json::to_string(&entry).unwrap().as_bytes())?;
+    f.write_all(b"\n")?;
+    Ok(())
 }
 
 /// Verify a ledger file. Returns its record count.
