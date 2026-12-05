@@ -1,0 +1,29 @@
+---
+title: "Recipe 19 — Run the weekly drift review"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| report + diff | Review | easy | 5 min | review |
+
+**Problem.** The operator needs one repeatable pass: what crossed, what changed.
+
+**Solution.** The loop chains three faces into one review. The report's sessions view rides [recipe 5](recipes-05-report-sessions.qmd); the two-capture diff rides [recipe 6](recipes-06-capability-drift.qmd); the capability fingerprint rides each session record.
+
+```bash
+agentpcap report --ledger ledger.jsonl | python3 -c "import json, sys
+for l in sys.stdin:
+    d = json.loads(l)
+    if d.get('invocations', 0) > 0:
+        print(json.dumps(d))"
+agentpcap diff --before last-week.jsonl --after this-week.jsonl
+```
+
+**Expected output.** The report answers the who/what/when face ([recipe 5](recipes-05-report-sessions.qmd) shows the session record). The diff answers the change face ([recipe 6](recipes-06-capability-drift.qmd) shows the drift event). A clean week emits no drift lines and the review carries that silence as evidence.
+
+**See also.** [Governance](governance.qmd), [Design](design.qmd), the [Section 9 CLI contract](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

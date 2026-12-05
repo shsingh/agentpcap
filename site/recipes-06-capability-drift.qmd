@@ -1,0 +1,30 @@
+---
+title: "Recipe 6 — Capability drift between two captures"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| diff --before --after | Operate | easy | 5 min | drift |
+
+**Problem.** The rug-pull question: did the served server change its tools or capabilities between two review points?
+
+**Solution.** Two taps, two ledgers. `diff` pairs the sessions by the server face and emits the drift events as JSON Lines:
+
+```bash
+sudo ./agentpcap tap --ledger monday.jsonl --duration 11   # the before capture
+sudo ./agentpcap tap --ledger friday.jsonl --duration 11   # the after capture
+sudo ./agentpcap diff --before monday.jsonl --after friday.jsonl
+```
+
+**Expected output (real run).** Here the after capture's server advertised `{"tools": {listChanged: true}}` where the before capture carried `{"tools": {}}`. One drift event names the fingerprint change kind-for-kind:
+
+```json
+{"after":"46f63fd549bb6c27","before":"ba8e230d1afc3aa1","host":"<redacted>","kind":"server-rescoped","server":"smoke-server-rs1","session_id":"pipe-pair:468780:468781","ts":"2026-12-04T11:16:09Z"}
+```
+
+**Discussion.** The option faces: `--before` and `--after` take ledger paths, both required. The tool-set faces ride the same view. The drift kinds are `tools-added`, `tools-removed`, `tool-description-changed` and `server-rescoped` (the [Section 9 CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli) contract). The M004 fidelity run matched an injected change set exactly (the [measured budgets](index.html#measured-budgets)). The pair-merge face may ride ADR-0004's pop-race fallback. An exchange the capture drops rides its own `unidentified` row; the request merges identity-only.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

@@ -1,0 +1,48 @@
+---
+title: "Recipe 3 — First capture in 60 seconds"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| tap, report | Getting started | easy | 5 min | first run |
+
+**Problem.** The operator wants one ledger row for a real MCP session before any service install.
+
+**Solution.** Start the tap bounded to 14 seconds. Cross the pipe boundary with an MCP exchange: one initialize, one tools/list, one tools/call. Render the sessions view after the tap exits.
+
+```bash
+sudo install -d -m 0700 /var/lib/agentpcap
+sudo ./agentpcap tap --ledger /var/lib/agentpcap/first.jsonl --duration 14 &
+TAP=$!
+sleep 3   # the calibration face: wait for the tap to arm
+# now run your MCP exchange — a second terminal, or another script —
+# while the tap counts down its 14 seconds
+wait $TAP
+sudo ./agentpcap report --ledger /var/lib/agentpcap/first.jsonl
+```
+
+**Expected output (real run).** The tap's drain face prints the exchange on stderr:
+
+```text
+agentpcap tap: 6 sample(s) sequenced
+agentpcap tap: pipe canary invoke=13985 read_fail=0 push_ok=7 push_fail=0
+```
+
+The session view answers per pipe pair (the run exchanged `smoke-echo` against `smoke-server-rs1`):
+
+```json
+{"server": "smoke-server-rs1", "transport": "stdio-pipe", "mode": "attributed", "invocations": 1, "cap_fingerprint": "ba8e230d1afc3aa1", "protocol_version": "2024-11-05", "tools": [{"name": "smoke_echo", "description": "e"}, {"name": "smoke_ping", "description": "p"}]}
+```
+
+The ledger row carries the full invocation face. It names the method, the tool, the argument, the result, the dedup key and the hash chain:
+
+```json
+{"cap_fingerprint": "ba8e230d1afc3aa1", "dedup": "stdio-pipe:pipe-pair:468288:468289:tools-call:3@2026-12-04T11:08:56Z.000000000003", "event": "tools-call", "evidence": ["stdio-pipe", "wire-fd-stamp", "probe-face:send", "fork-feed-stamp", "lineage:parent-468277", "chan:pipe:103479149", "chan:pipe:103479150", "lineage:parent-468288", "reassembled:tools-call"], "host": "<redacted>", "method": "tools/call", "payload": {"request": {"id": 3, "jsonrpc": "2.0", "method": "tools/call", "params": {"arguments": {"text": "recipes-1796382532"}, "name": "smoke_echo"}}, "result": {"content": [{"text": "echo:recipes-1796382532", "type": "text"}]}}, "peer": "pipe-pair:468288:468289", "pid": 468288, "prev": "727d3984a671fb9a", "process": "python3", "protocol_version": "2024-11-05", "schema_version": "2.1", "source": "tap", "tool_name": "smoke_echo", "transport": "stdio-pipe", "ts": "2026-12-04T11:08:56Z", "verdict": "mcp"}
+```
+
+**Discussion.** `--duration` takes seconds (a `u64`; the default is 60; `0` runs unbounded). The tap discards the pre-writer samples by design. The calibration runs first; start the exchange about a second after the tap.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

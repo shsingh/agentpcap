@@ -1,0 +1,30 @@
+---
+title: "Recipe 7 — Stream the gate feed"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| export --follow | Operate | easy | 1 min | export |
+
+**Problem.** A policy gate or an estate collector reads events without reading the ledger.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap export --ledger /var/lib/agentpcap/ledger.jsonl --follow
+```
+
+**Expected output (real run).** The stream lands new rows as the capture appends them. The watch window streamed twenty-four rows; the walked export window streamed three rows; their `event` and `dedup` fields read:
+
+```text
+init stdio-pipe:pipe-pair:467864:467865:init:1@2026-12-04T11:03:27Z.000000000001
+unidentified pipe:103451066:t:ddda9a09b196b55d
+tools-call stdio-pipe:pipe-pair:467864:467865:tools-call:3@2026-12-04T11:03:27Z.000000000003
+```
+
+**Discussion.** `export` takes the ledger path; `--follow` is a switch (no value). Without it, `export` drains the file and exits. A consumer stops the stream with an interrupt.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

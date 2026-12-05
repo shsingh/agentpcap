@@ -1,0 +1,29 @@
+---
+title: "Recipe 17 — Read the access log"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| .access.log face | Review | easy | 1 min | audit |
+
+**Problem.** The ledger is a governance surface. The review question includes who read it.
+
+**Solution.** Both `report` and `export` append the actor, the time and the path to the adjacent access log. List it:
+
+```bash
+ls -la /var/lib/agentpcap/ledger.jsonl.access.log
+cat /var/lib/agentpcap/ledger.jsonl.access.log
+```
+
+**Expected output (real run).** The walked file carries one line after one `report` read; 99 bytes. The mode face rides the walked shell's `umask 077`:
+
+```text
+{"actor":"agentpcap.report","scope":"<redacted: the ledger path>","ts":"2026-12-04T11:10:31Z"}
+```
+
+**Discussion.** One line per read. A second read appends a second line — the walked pair carried two lines at the same second. The log's mode is umask-inherited, unlike the ledger (the writer forces `0600`): the walked run rode `umask 077`. A non-systemd review run under the default `022` umask leaves the log world-readable. Set `umask 077` before the read, or scope the run to the systemd placement (its `UMask=0077` handles it). The log carries read metadata only — the actor, the time and the path — never ledger contents.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

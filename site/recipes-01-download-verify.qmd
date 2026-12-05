@@ -1,0 +1,38 @@
+---
+title: "Recipe 1 — Get the release and check its checksum"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| install | Getting started | easy | 2 min | install, checksum |
+
+**Problem.** The binary is a single static file. The operator needs the real one, unmodified.
+
+**Solution.**
+
+```bash
+curl -fsSL -o agentpcap \
+  https://github.com/shsingh/agentpcap/releases/download/2026.01-rc1/agentpcap-linux-arm64
+chmod +x agentpcap
+sha256sum agentpcap
+```
+
+**Expected output (real run).** Download plus checksum: about 2 seconds on a warm link.
+
+```text
+ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c  agentpcap
+```
+
+A bare run names the shipped interface (the five subcommands and their options):
+
+```text
+usage: agentpcap record --ledger <path> [--source <face>]
+       agentpcap report --ledger <path>
+       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]
+       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face)
+```
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

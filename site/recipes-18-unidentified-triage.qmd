@@ -1,0 +1,32 @@
+---
+title: "Recipe 18 — Triage an unidentified flow"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| export + evidence | Review | easy | 2 min | triage |
+
+**Problem.** The estate carries agent-shaped traffic the classifier cannot attribute. The triage question: what is it, and what leads exist.
+
+**Solution.** The ledger keeps every unattributed exchange as a first-class `unidentified` row with its evidence. Pull them:
+
+```bash
+agentpcap export --ledger ledger.jsonl | python3 -c "import json, sys
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('verdict') == 'agent-unidentified':
+        print(r.get('method', '-'), r.get('peer', '-'), r.get('evidence'))"
+```
+
+**Expected output (real run).** The walked 30-second window carried two such rows. The one-liner's lines verbatim; the run's identifiers ride `<redacted>` per the no-infra rule:
+
+```text
+- pipe:<redacted> ['stdio-pipe', 'wire-fd-stamp', 'probe-face:send', 'fork-feed-stamp', 'lineage:parent-<redacted>', 'orphan-response', 'pair-unresolved:ambiguous-id', 'chan:pipe:<redacted>']
+```
+
+**Discussion.** The evidence faces name the probing leads. `pair-unresolved` names the unpaired reply; `orphan-response` names a reply without its matched request. The channel faces name the pipe pair. The M005 triage row read this class at precision `1.0` (the [measured budgets page](index.html#measured-budgets) carries the row).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

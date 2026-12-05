@@ -1,0 +1,28 @@
+---
+title: "Recipe 5 — Read the sessions view"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| report | Operate | easy | 1 min | report |
+
+**Problem.** The incident question: which tool crossed which pipe pair, when.
+
+**Solution.**
+
+```bash
+agentpcap report --ledger /var/lib/agentpcap/ledger.jsonl
+```
+
+**Expected output (real run).** One JSON Lines session record rides each pipe pair. Any JSON Lines reader takes it (`jq`, python's `json`). The `host` field reads `<redacted>` per the no-infra rule; the other fields ride the real run:
+
+```json
+{"cap_fingerprint":"ba8e230d1afc3aa1","first_ts":"2026-12-04T09:21:38Z","host":"<redacted>","invocations":1,"last_ts":"2026-12-04T09:21:39Z","mode":"attributed","peer":"pipe-pair:467688:467689","protocol_version":"2024-11-05","server":"smoke-server-rs1","session_id":"pipe-pair:467688:467689","tools":[{"description":"e","name":"smoke_echo"},{"description":"p","name":"smoke_ping"}],"transport":"stdio-pipe","unidentified":0}
+```
+
+**Discussion.** `report` takes the ledger path (the third token; the `--ledger` spelling is the documented form). The read is access-logged (see [the access-log recipe](recipes-17-access-log.qmd)).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

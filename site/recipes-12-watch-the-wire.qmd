@@ -1,0 +1,39 @@
+---
+title: "Recipe 12 — Watch the wire live"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| --duration 0, --follow | Operate | medium | 5 min | live |
+
+**Problem.** The operator wants the stream in a terminal while an agent works.
+
+**Solution.** Run the capture unbounded (`--duration 0`) and tail the gate stream:
+
+```bash
+sudo ./agentpcap tap --ledger live.jsonl --duration 0 &
+TAP=$!
+until sudo test -f live.jsonl; do sleep 1; done
+sudo ./agentpcap export --ledger live.jsonl --follow
+# stop the stream with SIGINT in the export's terminal, then stop the tap:
+sudo kill -INT $TAP && wait $TAP
+```
+
+The wait face matters: `export` opens the ledger immediately. The tap needs a moment to load and calibrate before the file exists.
+
+**Expected output (real run).** A live exchange streamed new rows within the window. The `event` and `dedup` fields of the tail:
+
+```text
+init stdio-pipe:pipe:103594184:init:1@2026-12-04T11:30:13Z.000000000001
+notify stdio-pipe:client:469106:notify:notify-abcb08e1f57b051a@2026-12-04T11:30:14Z.000000000004
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:20@2026-12-04T11:30:17Z.00000000000c
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:21@2026-12-04T11:30:17Z.00000000000f
+unidentified stdio-pipe:pipe:103584758:unidentified:11@2026-12-04T11:30:16Z.000000000009
+```
+
+**Discussion.** The stream carried 24 rows for the walked exchange (the real run mixed init, notify, a2a-handoff and unidentified events). Stop the tap and the export with interrupts; the ledger keeps the rows.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

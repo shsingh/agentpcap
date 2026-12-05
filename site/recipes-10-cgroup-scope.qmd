@@ -1,0 +1,24 @@
+---
+title: "Recipe 10 — Scope capture to one cgroup"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| --cgroup | Operate | easy | 2 min | scoping |
+
+**Problem.** The node runs more than the tap's estate; the operator scopes capture to the estate's cgroup id.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap tap --ledger scoped.jsonl --duration 11 --cgroup 4466
+```
+
+**Expected output.** The gate face is the calibrated id. The probe self-reports the task's cgroup id through `cgroup_seen` (ADR-0005); the allow set admits matching samples. An allowed cgroup's writes land as ledger rows; other hosts' writes stay out. The id is the kernel's cgroup id (`bpf_get_current_cgroup_id`), a `u64`.
+
+**Discussion.** The walked run's admit face still needs a bare-metal kernel. The shipped allow id answered `push_ok=1, 0 sample(s) sequenced` here. The host's capture namespace faces differ from the file's inode face. Hands-on: pending on bare metal. The ADR-0005 gate evidence lives in the [release gate reports](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: pending on bare metal.

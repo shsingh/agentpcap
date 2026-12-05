@@ -1,5 +1,6 @@
 project:
   type: website
+  output-dir: _site
 
 website:
   title: agentpcap
@@ -19,7 +20,63 @@ website:
         href: https://github.com/shsingh/agentpcap/security/advisories/new
       - text: Governance
         href: governance.qmd
+  sidebar:
+    - title: agentpcap
+      style: docked
+      collapse-level: 2
+      contents:
+        - href: index.qmd
+          text: Intro
+        - href: design.qmd
+          text: Design
+        - section: "Recipes"
+          href: recipes.qmd
+          contents:
+            - section: "Getting started"
+              contents:
+                - recipes-01-download-verify.qmd
+                - recipes-02-verify-attestations.qmd
+                - recipes-03-first-capture.qmd
+                - recipes-04-systemd-service.qmd
+            - section: "Operate"
+              contents:
+                - recipes-05-report-sessions.qmd
+                - recipes-06-capability-drift.qmd
+                - recipes-07-export-gate-stream.qmd
+                - recipes-08-dedupe-ingest.qmd
+                - recipes-09-opaque-mode.qmd
+                - recipes-10-cgroup-scope.qmd
+                - recipes-11-published-mcp-server.qmd
+                - recipes-12-watch-the-wire.qmd
+                - recipes-13-a2a-handoff.qmd
+            - section: "Deploy"
+              contents:
+                - recipes-14-ledger-owner-only.qmd
+                - recipes-15-launchd-review.qmd
+                - recipes-16-k8s-daemonset.qmd
+            - section: "Review"
+              contents:
+                - recipes-17-access-log.qmd
+                - recipes-18-unidentified-triage.qmd
+                - recipes-19-weekly-drift-loop.qmd
+        - section: "Build"
+          href: roadmap.qmd
+          contents:
+            - href: roadmap.qmd
+              text: Roadmap
+            - href: governance.qmd
+              text: Governance
+        - href: agentpcap-paper.pdf
+          text: Paper
+        - href: agents.qmd
+          text: Agents
+        - href: contributing.qmd
+          text: Contributing
+        - href: security.qmd
+          text: Security
   navbar:
+    background: dark
+    pinned: true
     left:
       - href: index.qmd
         text: Intro
@@ -29,17 +86,15 @@ website:
         text: Recipes
       - href: roadmap.qmd
         text: Roadmap
-      - href: governance.qmd
-        text: Governance
       - href: agentpcap-paper.pdf
         text: Paper
     right:
+      - href: agents.qmd
+        text: Agents
       - href: contributing.qmd
         text: Contributing
       - href: security.qmd
         text: Security
-      - href: agents.qmd
-        text: Agents
       - icon: github
         href: https://github.com/shsingh/agentpcap
         aria-label: "agentpcap repository"
