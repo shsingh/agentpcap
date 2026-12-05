@@ -1,0 +1,24 @@
+---
+title: "Recipe 15 — Review commands on a mac"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| launchd template | Deploy | medium | pending | mac |
+
+**Problem.** Capture is Linux-only; review runs anywhere. The mac placement serves the review subcommands against a synced node ledger.
+
+**Solution.** `deploy/launchd/dev.agentpcap.plist` is a template. Its `ProgramArguments` invoke `record --ledger`, the ingest face, and need the operator's ledger path before any use.
+
+```bash
+# the review faces run in a terminal against the synced node ledger:
+agentpcap report --ledger ~/sync/ledger.jsonl
+agentpcap diff --before ~/sync/last-week.jsonl --after ~/sync/this-week.jsonl
+```
+
+**Status.** Hands-on smoke: pending. The template edits: the ledger path and the review schedule ride the operator's placement.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: pending (the placement's receipts ride [issue #149](https://github.com/shsingh/agentpcap/issues/149)).

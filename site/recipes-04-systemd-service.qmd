@@ -1,0 +1,47 @@
+---
+title: "Recipe 4 — Install the systemd service"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| tap --duration 0 | Getting started | medium | 10 min | systemd |
+
+**Problem.** The tap should run as a host service, not under a shell.
+
+**Solution.** The release ships the unit in `deploy/systemd/agentpcap.service`. It runs non-root as the `agentpcap` user with the capability set the probe needs and nothing else. `ExecStart` runs `tap --ledger /var/lib/agentpcap/ledger.jsonl --duration 0`; `StateDirectoryMode=0700` and `UMask=0077` keep the state owner-only.
+
+```bash
+sudo install -m 0755 agentpcap /usr/local/bin/agentpcap
+sudo useradd -r -s /usr/sbin/nologin agentpcap
+curl -fsSL -o agentpcap.service https://github.com/shsingh/agentpcap/raw/2026.01-rc1/deploy/systemd/agentpcap.service
+sha256sum agentpcap.service
+sudo install -m 0644 agentpcap.service /etc/systemd/system/agentpcap.service
+sudo systemctl daemon-reload && sudo systemctl start agentpcap
+systemctl is-active agentpcap
+```
+
+The release page ships the binaries. The unit rides the repository tree under the pinned `2026.01-rc1` ref. So the walkthrough fetches it and checks it like the binary. The `sha256sum` face over the pinned ref reads:
+
+```text
+67b6f7fd9dca38ff62f0db9e12306d2e2a78681f1227360069fd7803c736be8e  agentpcap.service
+```
+
+**Expected output (real run on Linux with systemd).**
+
+```text
+active
+```
+
+The service ran an exchange; the state directory and ledger ride the unit's privacy face:
+
+```text
+700 agentpcap agentpcap /var/lib/agentpcap
+600 agentpcap agentpcap /var/lib/agentpcap/ledger.jsonl
+4
+1
+```
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

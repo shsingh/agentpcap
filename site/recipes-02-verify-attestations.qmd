@@ -1,0 +1,22 @@
+---
+title: "Recipe 2 — Verify the release attestations"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| attestations | Getting started | easy | 1 min | supply-chain |
+
+**Problem.** The checksum ties the download to the release page. The build itself needs a verifiable chain back to the runner's job.
+
+**Solution.**
+
+```bash
+gh attestation verify agentpcap -R shsingh/agentpcap
+```
+
+**Expected output.** Exit code `0` and no output on success. A tampered file exits `1` with an error line. The verifier gates on the artifact digest and its SLSA provenance; the level rides the [governance page](governance.qmd). The [attestation log](https://github.com/shsingh/agentpcap/attestations) carries one entry per release artifact.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

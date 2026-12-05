@@ -1,0 +1,28 @@
+---
+title: "Recipe 9 — Capture without payloads"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| --mode opaque | Operate | easy | 2 min | privacy |
+
+**Problem.** The estate policy keeps identity metadata but no method arguments on disk.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap tap --ledger opaque.jsonl --duration 12 --mode opaque
+```
+
+**Expected output (real run).** The same exchange, zero payload contents (`rows with arguments-payload: 0`). The request rides its id and method. The result face drops; the content hash rides the evidence:
+
+```json
+{"dedup": "stdio-pipe:pipe-pair:467876:467877:tools-call:3@2026-12-04T11:03:45Z.000000000003", "event": "tools-call", "evidence": ["stdio-pipe", "probe-face:send", "chan:pipe:103451281", "chan:pipe:103451282", "nhash:c6eee26ad9224a82", "nhash:c8b628d631ffc05b", "reassembled:tools-call"], "method": "tools/call", "mode": "opaque", "payload": {"request": {"id": 3, "jsonrpc": "2.0", "method": "tools/call"}, "result": null}, "peer": "pipe-pair:467876:467877", "schema_version": "2.1", "source": "tap", "transport": "stdio-pipe", "verdict": "mcp"}
+```
+
+**Discussion.** `--mode` takes `opaque` or `attributed` (the default is attributed). An unknown value exits `2` before the probe loads.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

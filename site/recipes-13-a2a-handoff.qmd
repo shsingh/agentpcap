@@ -1,0 +1,25 @@
+---
+title: "Recipe 13 — See the A2A handoff face"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| a2a-handoff event | Operate | easy | 2 min | a2a |
+
+**Problem.** Agent-to-agent handoffs ride the same host. The ledger names the class.
+
+**Solution.** No extra flag: the classifier answers the wired method face. An exchange whose frames carry `message/send` (the A2A class per [Section 6](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification)) lands through the same tap.
+
+**Expected output (real run).** The walk exchanged two `message/send` frames; the event reads `a2a-handoff`:
+
+```text
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:20@2026-12-04T11:30:17Z.00000000000c
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:21@2026-12-04T11:30:17Z.00000000000e
+```
+
+**Discussion.** The event names the handoff class without an extra transport. The dedupe key rides the request id and its observation moment.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

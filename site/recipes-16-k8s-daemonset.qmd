@@ -1,0 +1,18 @@
+---
+title: "Recipe 16 — Per-node capture as a DaemonSet"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| daemonset.yaml | Deploy | medium | pending | k8s |
+
+**Problem.** One agentpcap instance per node, node-scoped visibility, node ledger in the same format.
+
+**Solution.** `deploy/k8s/daemonset.yaml` ships the manifest with the per-node ledger and the `ledger-owner` init container; the container image builds from `deploy/k8s/Containerfile`.
+
+**Status.** Hands-on smoke: pending.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: pending (the placement's receipts ride [issue #149](https://github.com/shsingh/agentpcap/issues/149)).

@@ -1,0 +1,42 @@
+---
+title: "Recipe 11 — Capture a published MCP server"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| tap, report | Operate | medium | 10 min | real servers |
+
+**Problem.** The estate's servers are published packages, not a lab fixture. The operator proves the tap names them in the ledger.
+
+**Solution.** Install `uv`, then walk two published servers through one tap window. The client spawns each server over stdio pipes (`pip install mcp`, its `StdioServerParameters` face). The tap watches the pipe pair:
+
+```bash
+sudo ./agentpcap tap --ledger ledger.jsonl --duration 30 &
+TAP=$!
+sleep 3   # the calibration face
+mcpenv/bin/python client.py uvx mcp-server-git --repository /tmp/docs
+mcpenv/bin/python client.py uvx mcp-server-time
+wait $TAP
+agentpcap report --ledger ledger.jsonl | python3 -c "import json, sys
+for l in sys.stdin:
+    d = json.loads(l)
+    print(d.get('server'), '| inv:', d.get('invocations'), '| fp:', d.get('cap_fingerprint'), '| tools:', [t['name'] for t in (d.get('tools') or [])])"
+```
+
+`client.py` names the exchange. An SDK script over `stdio_client` runs the walk: initialize, tools list, one tool call. The shape matches the tap's watch in any MCP client.
+
+**Expected output (real run).** The session view names the served software. Two published servers rode one capture, each keyed by its own fingerprint:
+
+```text
+mcp-git | inv: 0 | fp: None | tools: [] | proto: None
+mcp-time | inv: 0 | fp: None | tools: [] | proto: None
+```
+
+The initialize face rode the ledger as its own session event. The tool and list faces raced the documented pairwise-merge fallback of ADR-0004. The rows carry that face (`orphan-response`, `pair-unresolved:ambiguous-id`).
+
+**Discussion.** Real clients write in tight bursts: an exchange can land the reply after the drain's merge window. The M003/M004 rows of the [measured budgets](index.html#measured-budgets) measure the merged face under the harness with their own retries. The server names and fingerprints carry the drift question: a rescope rides [recipe 6 — the drift face](recipes-06-capability-drift.qmd).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

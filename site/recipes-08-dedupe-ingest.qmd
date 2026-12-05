@@ -1,0 +1,32 @@
+---
+title: "Recipe 8 — Re-run an export through the dedupe face"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| record --source | Operate | easy | 1 min | record |
+
+**Problem.** Two taps on one host double-count events. The coexistence face replays one tap's export into a review ledger and skips the duplicates.
+
+**Solution.**
+
+```bash
+agentpcap export --ledger other-host.jsonl | agentpcap record --ledger review.jsonl --source export
+```
+
+**Expected output (real run).** The first pass appends. A replay skips by dedupe key and says so on stderr:
+
+```text
+agentpcap record: the dedupe skipped event 4: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 5: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 6: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 7: the event's dedup key already rides the ledger
+agentpcap record: 4 record(s) -> /tmp/review.jsonl
+```
+
+**Discussion.** `record` reads JSON Lines events from stdin (it runs no collectors). `--source` takes a string face name (`export`, `build-reuse`); the record's `source` field names the capture path ([Section 11](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)). Without the flag, the input must carry `source` itself.
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).

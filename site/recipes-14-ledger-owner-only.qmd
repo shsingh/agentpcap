@@ -1,0 +1,29 @@
+---
+title: "Recipe 14 — Keep the ledger owner-only"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| stat faces | Deploy | easy | 1 min | permissions |
+
+**Problem.** Captured arguments ride the ledger. The file must never become world-readable.
+
+**Solution.** The writer keeps the ledger at mode `0600`. The systemd unit sets `StateDirectoryMode=0700` and `UMask=0077`. The DaemonSet hands the node ledger to the tap's ID through the `ledger-owner` init container. Verify after the first capture:
+
+```bash
+stat -c "%a %U %G %n" /var/lib/agentpcap /var/lib/agentpcap/ledger.jsonl
+```
+
+**Expected output (real run).**
+
+```text
+700 agentpcap agentpcap /var/lib/agentpcap
+600 agentpcap agentpcap /var/lib/agentpcap/ledger.jsonl
+```
+
+**Discussion.** The review subcommands read the ledger; the read never widens the file mode ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+
+---
+
+ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
+Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).
