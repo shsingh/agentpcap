@@ -15,7 +15,7 @@ agentpcap report --ledger ledger.jsonl | python3 -c "import json, sys
 for l in sys.stdin:
     d = json.loads(l)
     if d.get('invocations', 0) > 0:
-        print(d['server'], d['invocations'])"
+        print(json.dumps(d))"
 agentpcap diff --before last-week.jsonl --after this-week.jsonl
 ```
 

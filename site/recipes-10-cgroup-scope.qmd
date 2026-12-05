@@ -21,4 +21,4 @@ sudo ./agentpcap tap --ledger scoped.jsonl --duration 11 --cgroup 4466
 ---
 
 ref: [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` · verified 2026-12-04.
-Hands-on smoke: verified against the release binary on 2026-12-04 (the walked outputs quote real runs).
+Hands-on smoke: pending on bare metal.
