@@ -1,0 +1,51 @@
+---
+title: "Recipe 20 — Ask whether the ledger still chains"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| verify | Review | easy | 2 min | integrity |
+
+**Problem.** The incident review opens with a question: does this file carry everything whole, unaltered? A tampered ledger answers every other query with garbage.
+
+**Solution.** `verify` re-walks the ledger's hash chain ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) — every appends's `prev` field). A clean chain answers with the record count. Any failure face — a broken chain, a torn tail, an absent file — answers on stderr with exit 1. Verify writes nothing: the file's bytes are identical before and after the run:
+
+```bash
+agentpcap verify --ledger ledger.jsonl
+```
+
+**Expected output (real run).** Two ingested events ride a clean chain:
+
+```text
+2 record(s)
+```
+
+Then the file's own bytes change (an edit inside record 0 — `initialize` becomes `INITIALIZE`), and the same command answers:
+
+```text
+agentpcap verify: chain break at record 1
+exit code: 1
+```
+
+A crash mid-append (the file ends without its newline) answers:
+
+```text
+agentpcap verify: torn tail: file does not end with a newline
+exit code: 1
+```
+
+An absent path answers:
+
+```text
+agentpcap verify: io: No such file or directory (os error 2)
+exit code: 1
+```
+
+The no-write face rode a sha256 before-and-after check: the hash reads the same across the verify run.
+
+**Discussion.** Read the face: `chain break at record 1` names the record whose `prev` stopped matching. The tamper sits in record 0; the break surfaces where the chain diverges. `report` still renders rows from a broken ledger, so a review that matters runs `verify` first. The cells ride [C020](https://github.com/shsingh/agentpcap/blob/main/tests/matrix/LEDGER.md), and the library faces carry the rest ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+
+---
+
+ref: the verification walkthrough ran the tree's built binary on the build VM. The face joins the next tagged release (the walkthrough does not pin rc1). Verified 2026-12-05.
+Hands-on smoke: verified against a fresh build on 2026-12-05 (the walked outputs quote real runs).

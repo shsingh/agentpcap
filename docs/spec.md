@@ -166,7 +166,7 @@ Attributed mode is the default. The TLS-boundary collector (C002) captures plain
 
 ## 9. Operator CLI
 
-Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
+Six subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 
 | Subcommand | Contract |
 |---|---|
@@ -175,6 +175,7 @@ Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 | `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output is JSON Lines. |
 | `agentpcap diff` | Compares two report sets and emits capability drift events: new tools, changed tool descriptions, removed tools, re-scoped servers. |
 | `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; a ledger segment or live follow. |
+| `agentpcap verify` | Integrity face: re-walks the ledger's hash chain (Section 7) and prints the record count; exits 1 with the failure face on a tampered, broken, or torn ledger, and writes nothing to the ledger. |
 
 The CLI writes to the ledger only through the ledger writer (Section 7).
 

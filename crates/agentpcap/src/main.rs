@@ -45,7 +45,7 @@ impl SampleBuf {
     }
 }
 
-const USAGE: &str = "usage: agentpcap record --ledger <path> [--source <face>]\n       agentpcap report --ledger <path>\n       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]\n       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face)";
+const USAGE: &str = "usage: agentpcap record --ledger <path> [--source <face>]\n       agentpcap report --ledger <path>\n       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]\n       agentpcap export --ledger <path> [--follow]\n       agentpcap diff --before <path> --after <path>\n       agentpcap verify --ledger <path>\n       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face;\n        verify re-checks the ledger's hash chain and exits 1 with the failure face on a tampered or torn ledger)";
 
 /// The flag walker: `--flag <value>` pairs and standalone `--flag`
 /// switches. Misuse is the caller's exit-2 face.
@@ -118,6 +118,7 @@ fn main() -> ExitCode {
             flag(&args[1..], "--source", true),
         ),
         (Some("report"), Some(path)) => report(PathBuf::from(path)),
+        (Some("verify"), Some(path)) => verify(PathBuf::from(path)),
         (Some("tap"), Some(path)) => {
             // the misuse face: `--cgroup` present without a valid
             // cgroup id never silently widens capture — the value
@@ -289,6 +290,24 @@ fn report(path: PathBuf) -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+/// The operator's tamper question: does the ledger's hash chain still
+/// hold? `verify_chain` re-walks every `prev` face (spec section 7)
+/// and answers with the record count. A failure face — broken chain,
+/// torn tail, absent file — is the exit-1 answer on stderr, and the
+/// ledger itself never changes under verify.
+fn verify(path: PathBuf) -> ExitCode {
+    match agentpcap_ledger::verify_chain(&path) {
+        Ok(n) => {
+            println!("{n} record(s)");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("agentpcap verify: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// The tap: load the probe, drain the queue, classify, reassemble,
