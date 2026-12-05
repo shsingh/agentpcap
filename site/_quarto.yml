@@ -25,6 +25,8 @@ website:
         text: Intro
       - href: design.qmd
         text: Design
+      - href: recipes.qmd
+        text: Recipes
       - href: roadmap.qmd
         text: Roadmap
       - href: governance.qmd

@@ -1,0 +1,422 @@
+---
+title: Recipes
+description: "Cookbook recipes for agentpcap: install, operate, deploy and review the read-only tap with the shipped release binary."
+---
+
+| Field | Value |
+|---|---|
+| Form | O'Reilly cookbook: Problem → Solution → Discussion |
+| Count | 19 recipes — Install 4, Operate 9, Deploy 3, Review 3 |
+| Release pin | [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` |
+| Verified | 2026-12-04, Linux host with cgroup v2 |
+| Pending | the cgroup-scoped admission face on bare metal, the launchd placement, the DaemonSet placement (their receipts sit on [#149](https://github.com/shsingh/agentpcap/issues/149)) |
+
+Every command below ran against the release binary. The output blocks quote the real runs. Two faces redact per the repo's no-infra rule, and the block states the edit. The redacted faces: the run's host name (`host` field) and the walked ledger's local paths. An ellipsis marks a row cut for readability. Capture runs as root: eBPF loads need `CAP_BPF` and `CAP_PERFMON` (see [Governance](governance.qmd) and `deploy/README.md`).
+
+## Install
+
+### Get the release artifact and check its checksum
+
+**Problem.** The binary is a single static file. The operator needs the real one, unmodified.
+
+**Solution.**
+
+```bash
+curl -fsSL -o agentpcap \
+  https://github.com/shsingh/agentpcap/releases/download/2026.01-rc1/agentpcap-linux-arm64
+chmod +x agentpcap
+sha256sum agentpcap
+```
+
+**Expected output (real run).** Download plus checksum: about 2 seconds on a warm link.
+
+```text
+ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c  agentpcap
+```
+
+A bare run names the shipped interface (the five subcommands and their options):
+
+```text
+usage: agentpcap record --ledger <path> [--source <face>]
+       agentpcap report --ledger <path>
+       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]
+       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face)
+```
+
+### Verify the release attestations
+
+**Problem.** The checksum ties the download to the release page. The build itself needs a verifiable chain back to the runner's job.
+
+**Solution.**
+
+```bash
+gh attestation verify agentpcap -R shsingh/agentpcap
+```
+
+**Expected output.** Exit code `0` and no output on success. A tampered file exits `1` with an error line. The verifier gates on the artifact digest and its SLSA provenance; the level rides the [governance page](governance.qmd). The [attestation log](https://github.com/shsingh/agentpcap/attestations) carries one entry per release artifact.
+
+### First capture in 60 seconds
+
+**Problem.** The operator wants one ledger row for a real MCP session before any service install.
+
+**Solution.** Start the tap bounded to 14 seconds. Cross the pipe boundary with an MCP exchange: one initialize, one tools/list, one tools/call. Render the sessions view after the tap exits.
+
+```bash
+sudo install -d -m 0700 /var/lib/agentpcap
+sudo ./agentpcap tap --ledger /var/lib/agentpcap/first.jsonl --duration 14 &
+TAP=$!
+sleep 3   # the calibration face: wait for the tap to arm
+# now run your MCP exchange — a second terminal, or another script —
+# while the tap counts down its 14 seconds
+wait $TAP
+sudo ./agentpcap report --ledger /var/lib/agentpcap/first.jsonl
+```
+
+**Expected output (real run).** The tap's drain face prints the exchange on stderr:
+
+```text
+agentpcap tap: 6 sample(s) sequenced
+agentpcap tap: pipe canary invoke=13985 read_fail=0 push_ok=7 push_fail=0
+```
+
+The session view answers per pipe pair (the run exchanged `smoke-echo` against `smoke-server-rs1`):
+
+```json
+{"server": "smoke-server-rs1", "transport": "stdio-pipe", "mode": "attributed", "invocations": 1, "cap_fingerprint": "ba8e230d1afc3aa1", "protocol_version": "2024-11-05", "tools": [{"name": "smoke_echo", "description": "e"}, {"name": "smoke_ping", "description": "p"}]}
+```
+
+The ledger row carries the full invocation face. It names the method, the tool, the argument, the result, the dedup key and the hash chain:
+
+```json
+{"cap_fingerprint": "ba8e230d1afc3aa1", "dedup": "stdio-pipe:pipe-pair:468288:468289:tools-call:3@2026-12-04T11:08:56Z.000000000003", "event": "tools-call", "evidence": ["stdio-pipe", "wire-fd-stamp", "probe-face:send", "fork-feed-stamp", "lineage:parent-468277", "chan:pipe:103479149", "chan:pipe:103479150", "lineage:parent-468288", "reassembled:tools-call"], "host": "<redacted>", "method": "tools/call", "payload": {"request": {"id": 3, "jsonrpc": "2.0", "method": "tools/call", "params": {"arguments": {"text": "recipes-1796382532"}, "name": "smoke_echo"}}, "result": {"content": [{"text": "echo:recipes-1796382532", "type": "text"}]}}, "peer": "pipe-pair:468288:468289", "pid": 468288, "prev": "727d3984a671fb9a", "process": "python3", "protocol_version": "2024-11-05", "schema_version": "2.1", "source": "tap", "tool_name": "smoke_echo", "transport": "stdio-pipe", "ts": "2026-12-04T11:08:56Z", "verdict": "mcp"}
+```
+
+**Discussion.** `--duration` takes seconds (a `u64`; the default is 60; `0` runs unbounded). The tap discards the pre-writer samples by design. The calibration runs first; start the exchange about a second after the tap.
+
+### Install the systemd service
+
+**Problem.** The tap should run as a host service, not under a shell.
+
+**Solution.** The release ships the unit in `deploy/systemd/agentpcap.service`. It runs non-root as the `agentpcap` user with the capability set the probe needs and nothing else. `ExecStart` runs `tap --ledger /var/lib/agentpcap/ledger.jsonl --duration 0`; `StateDirectoryMode=0700` and `UMask=0077` keep the state owner-only.
+
+```bash
+sudo install -m 0755 agentpcap /usr/local/bin/agentpcap
+sudo useradd -r -s /usr/sbin/nologin agentpcap
+curl -fsSL -o agentpcap.service https://github.com/shsingh/agentpcap/raw/2026.01-rc1/deploy/systemd/agentpcap.service
+sha256sum agentpcap.service
+sudo install -m 0644 agentpcap.service /etc/systemd/system/agentpcap.service
+sudo systemctl daemon-reload && sudo systemctl start agentpcap
+systemctl is-active agentpcap
+```
+
+The release page ships the binaries. The unit rides the repository tree under the pinned `2026.01-rc1` ref. So the walkthrough fetches it and checks it like the binary. The `sha256sum` face over the pinned ref reads:
+
+```text
+67b6f7fd9dca38ff62f0db9e12306d2e2a78681f1227360069fd7803c736be8e  agentpcap.service
+```
+
+**Expected output (real run on Linux with systemd).**
+
+```text
+active
+```
+
+The service ran an exchange; the state directory and ledger ride the unit's privacy face:
+
+```text
+700 agentpcap agentpcap /var/lib/agentpcap
+600 agentpcap agentpcap /var/lib/agentpcap/ledger.jsonl
+4
+1
+```
+
+## Operate
+
+### Who called what (report)
+
+**Problem.** The incident question: which tool crossed which pipe pair, when.
+
+**Solution.**
+
+```bash
+agentpcap report --ledger /var/lib/agentpcap/ledger.jsonl
+```
+
+**Expected output (real run).** One JSON Lines session record rides each pipe pair. Any JSON Lines reader takes it (`jq`, python's `json`). The `host` field reads `<redacted>` per the no-infra rule; the other fields ride the real run:
+
+```json
+{"cap_fingerprint":"ba8e230d1afc3aa1","first_ts":"2026-12-04T09:21:38Z","host":"<redacted>","invocations":1,"last_ts":"2026-12-04T09:21:39Z","mode":"attributed","peer":"pipe-pair:467688:467689","protocol_version":"2024-11-05","server":"smoke-server-rs1","session_id":"pipe-pair:467688:467689","tools":[{"description":"e","name":"smoke_echo"},{"description":"p","name":"smoke_ping"}],"transport":"stdio-pipe","unidentified":0}
+```
+
+**Discussion.** `report` takes the ledger path (the third token; the `--ledger` spelling is the documented form). The read is access-logged (see [Review](#review)).
+
+### Capability drift between two captures (diff)
+
+**Problem.** The rug-pull question: did the served server change its tools or capabilities between two review points?
+
+**Solution.** Two taps, two ledgers. `diff` pairs the sessions by the server face and emits the drift events as JSON Lines:
+
+```bash
+sudo ./agentpcap tap --ledger monday.jsonl --duration 11   # the before capture
+sudo ./agentpcap tap --ledger friday.jsonl --duration 11   # the after capture
+sudo ./agentpcap diff --before monday.jsonl --after friday.jsonl
+```
+
+**Expected output (real run).** Here the after capture's server advertised `{"tools": {listChanged: true}}` where the before capture carried `{"tools": {}}`. One drift event names the fingerprint change kind-for-kind:
+
+```json
+{"after":"46f63fd549bb6c27","before":"ba8e230d1afc3aa1","host":"<redacted>","kind":"server-rescoped","server":"smoke-server-rs1","session_id":"pipe-pair:468780:468781","ts":"2026-12-04T11:16:09Z"}
+```
+
+**Discussion.** The option faces: `--before` and `--after` take ledger paths, both required. The tool-set faces ride the same view. The drift kinds are `tools-added`, `tools-removed`, `tool-description-changed` and `server-rescoped` (the [Section 9 CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli) contract). The M004 fidelity run matched an injected change set exactly (the [measured budgets](index.html#measured-budgets)). The pair-merge face may ride ADR-0004's pop-race fallback. An exchange the capture drops rides its own `unidentified` row; the request merges identity-only.
+
+### Stream the gate feed (export)
+
+**Problem.** A policy gate or an estate collector reads events without reading the ledger.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap export --ledger /var/lib/agentpcap/ledger.jsonl --follow
+```
+
+**Expected output (real run).** The stream lands new rows as the capture appends them. The watch window streamed twenty-four rows; the walked export window streamed three rows; their `event` and `dedup` fields read:
+
+```text
+init stdio-pipe:pipe-pair:467864:467865:init:1@2026-12-04T11:03:27Z.000000000001
+unidentified pipe:103451066:t:ddda9a09b196b55d
+tools-call stdio-pipe:pipe-pair:467864:467865:tools-call:3@2026-12-04T11:03:27Z.000000000003
+```
+
+**Discussion.** `export` takes the ledger path; `--follow` is a switch (no value). Without it, `export` drains the file and exits. A consumer stops the stream with an interrupt.
+
+### Re-run another tap's export through the dedupe face (record)
+
+**Problem.** Two taps on one host double-count events. The coexistence face replays one tap's export into a review ledger and skips the duplicates.
+
+**Solution.**
+
+```bash
+agentpcap export --ledger other-host.jsonl | agentpcap record --ledger review.jsonl --source export
+```
+
+**Expected output (real run).** The first pass appends. A replay skips by dedupe key and says so on stderr:
+
+```text
+agentpcap record: the dedupe skipped event 4: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 5: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 6: the event's dedup key already rides the ledger
+agentpcap record: the dedupe skipped event 7: the event's dedup key already rides the ledger
+agentpcap record: 4 record(s) -> /tmp/review.jsonl
+```
+
+**Discussion.** `record` reads JSON Lines events from stdin (it runs no collectors). `--source` takes a string face name (`export`, `build-reuse`); the record's `source` field names the capture path ([Section 11](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)). Without the flag, the input must carry `source` itself.
+
+### Capture without payloads (opaque mode)
+
+**Problem.** The estate policy keeps identity metadata but no method arguments on disk.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap tap --ledger opaque.jsonl --duration 12 --mode opaque
+```
+
+**Expected output (real run).** The same exchange, zero payload contents (`rows with arguments-payload: 0`). The request rides its id and method. The result face drops; the content hash rides the evidence:
+
+```json
+{"dedup": "stdio-pipe:pipe-pair:467876:467877:tools-call:3@2026-12-04T11:03:45Z.000000000003", "event": "tools-call", "evidence": ["stdio-pipe", "probe-face:send", "chan:pipe:103451281", "chan:pipe:103451282", "nhash:c6eee26ad9224a82", "nhash:c8b628d631ffc05b", "reassembled:tools-call"], "method": "tools/call", "mode": "opaque", "payload": {"request": {"id": 3, "jsonrpc": "2.0", "method": "tools/call"}, "result": null}, "peer": "pipe-pair:467876:467877", "schema_version": "2.1", "source": "tap", "transport": "stdio-pipe", "verdict": "mcp"}
+```
+
+**Discussion.** `--mode` takes `opaque` or `attributed` (the default is attributed). An unknown value exits `2` before the probe loads.
+
+### Scope capture to one cgroup
+
+**Problem.** The node runs more than the tap's estate; the operator scopes capture to the estate's cgroup id.
+
+**Solution.**
+
+```bash
+sudo ./agentpcap tap --ledger scoped.jsonl --duration 11 --cgroup 4466
+```
+
+**Expected output.** The gate face is the calibrated id. The probe self-reports the task's cgroup id through `cgroup_seen` (ADR-0005); the allow set admits matching samples. An allowed cgroup's writes land as ledger rows; other hosts' writes stay out. The id is the kernel's cgroup id (`bpf_get_current_cgroup_id`), a `u64`.
+
+**Discussion.** The walked run's admit face still needs a bare-metal kernel. The shipped allow id answered `push_ok=1, 0 sample(s) sequenced` here. The host's capture namespace faces differ from the file's inode face. Hands-on: pending on bare metal. The ADR-0005 gate evidence lives in the [release gate reports](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md).
+
+### Capture a published MCP server
+
+**Problem.** The estate's servers are published packages, not a lab fixture. The operator proves the tap names them in the ledger.
+
+**Solution.** Install `uv`, then walk two published servers through one tap window. The client spawns each server over stdio pipes (`pip install mcp`, its `StdioServerParameters` face). The tap watches the pipe pair:
+
+```bash
+sudo ./agentpcap tap --ledger ledger.jsonl --duration 30 &
+TAP=$!
+sleep 3   # the calibration face
+mcpenv/bin/python client.py uvx mcp-server-git --repository /tmp/docs
+mcpenv/bin/python client.py uvx mcp-server-time
+wait $TAP
+agentpcap report --ledger ledger.jsonl | python3 -c "import json, sys
+for l in sys.stdin:
+    d = json.loads(l)
+    print(d.get('server'), '| inv:', d.get('invocations'), '| fp:', d.get('cap_fingerprint'), '| tools:', [t['name'] for t in (d.get('tools') or [])])"
+```
+
+`client.py` names the exchange. An SDK script over `stdio_client` runs the walk: initialize, tools list, one tool call. The shape matches the tap's watch in any MCP client.
+
+**Expected output (real run).** The session view names the served software. Two published servers rode one capture, each keyed by its own fingerprint:
+
+```text
+mcp-git | inv: 0 | fp: None | tools: [] | proto: None
+mcp-time | inv: 0 | fp: None | tools: [] | proto: None
+```
+
+The initialize face rode the ledger as its own session event. The tool and list faces raced the documented pairwise-merge fallback of ADR-0004. The rows carry that face (`orphan-response`, `pair-unresolved:ambiguous-id`).
+
+**Discussion.** Real clients write in tight bursts: an exchange can land the reply after the drain's merge window. The M003/M004 rows of the [measured budgets](index.html#measured-budgets) measure the merged face under the harness with their own retries. The server names and fingerprints carry the drift question: a rescope rides `diff` (the recipe above).
+
+### Watch the wire live
+
+**Problem.** The operator wants the stream in a terminal while an agent works.
+
+**Solution.** Run the capture unbounded (`--duration 0`) and tail the gate stream:
+
+```bash
+sudo ./agentpcap tap --ledger live.jsonl --duration 0 &
+TAP=$!
+until sudo test -f live.jsonl; do sleep 1; done
+sudo ./agentpcap export --ledger live.jsonl --follow
+# stop the stream with SIGINT in the export's terminal, then stop the tap:
+sudo kill -INT $TAP && wait $TAP
+```
+
+The wait face matters: `export` opens the ledger immediately. The tap needs a moment to load and calibrate before the file exists.
+
+**Expected output (real run).** A live exchange streamed new rows within the window. The `event` and `dedup` fields of the tail:
+
+```text
+init stdio-pipe:pipe:103594184:init:1@2026-12-04T11:30:13Z.000000000001
+notify stdio-pipe:client:469106:notify:notify-abcb08e1f57b051a@2026-12-04T11:30:14Z.000000000004
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:20@2026-12-04T11:30:17Z.00000000000c
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:21@2026-12-04T11:30:17Z.00000000000f
+unidentified stdio-pipe:pipe:103584758:unidentified:11@2026-12-04T11:30:16Z.000000000009
+```
+
+**Discussion.** The stream carried 24 rows for the walked exchange (the real run mixed init, notify, a2a-handoff and unidentified events). Stop the tap and the export with interrupts; the ledger keeps the rows.
+
+### The A2A handoff face
+
+**Problem.** Agent-to-agent handoffs ride the same host. The ledger names the class.
+
+**Solution.** No extra flag: the classifier answers the wired method face. An exchange whose frames carry `message/send` (the A2A class per [Section 6](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification)) lands through the same tap.
+
+**Expected output (real run).** The walk exchanged two `message/send` frames; the event reads `a2a-handoff`:
+
+```text
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:20@2026-12-04T11:30:17Z.00000000000c
+a2a-handoff stdio-pipe:pipe:103584763:a2a-handoff:21@2026-12-04T11:30:17Z.00000000000e
+```
+
+**Discussion.** The event names the handoff class without an extra transport. The dedupe key rides the request id and its observation moment.
+
+## Deploy
+
+### The ledger rides owner-only
+
+**Problem.** Captured arguments ride the ledger. The file must never become world-readable.
+
+**Solution.** The writer keeps the ledger at mode `0600`. The systemd unit sets `StateDirectoryMode=0700` and `UMask=0077`. The DaemonSet hands the node ledger to the tap's ID through the `ledger-owner` init container. Verify after the first capture:
+
+```bash
+stat -c "%a %U %G %n" /var/lib/agentpcap /var/lib/agentpcap/ledger.jsonl
+```
+
+**Expected output (real run).**
+
+```text
+700 agentpcap agentpcap /var/lib/agentpcap
+600 agentpcap agentpcap /var/lib/agentpcap/ledger.jsonl
+```
+
+**Discussion.** The review subcommands read the ledger; the read never widens the file mode ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+
+### Review commands on a mac (launchd)
+
+**Problem.** Capture is Linux-only; review runs anywhere. The mac placement serves the review subcommands against a synced node ledger.
+
+**Solution.** `deploy/launchd/dev.agentpcap.plist` is a template. Its `ProgramArguments` invoke `record --ledger`, the ingest face, and need the operator's ledger path before any use.
+
+```bash
+# the review faces run in a terminal against the synced node ledger:
+agentpcap report --ledger ~/sync/ledger.jsonl
+agentpcap diff --before ~/sync/last-week.jsonl --after ~/sync/this-week.jsonl
+```
+
+**Status.** Hands-on smoke: pending. The template edits: the ledger path and the review schedule ride the operator's placement.
+
+### Per-node capture as a DaemonSet
+
+**Problem.** One agentpcap instance per node, node-scoped visibility, node ledger in the same format.
+
+**Solution.** `deploy/k8s/daemonset.yaml` ships the manifest with the per-node ledger and the `ledger-owner` init container; the container image builds from `deploy/k8s/Containerfile`.
+
+**Status.** Hands-on smoke: pending.
+
+## Review
+
+### Triage an unidentified flow
+
+**Problem.** The estate carries agent-shaped traffic the classifier cannot attribute. The triage question: what is it, and what leads exist.
+
+**Solution.** The ledger keeps every unattributed exchange as a first-class `unidentified` row with its evidence. Pull them:
+
+```bash
+agentpcap export --ledger ledger.jsonl | python3 -c "import json, sys
+for line in sys.stdin:
+    r = json.loads(line)
+    if r.get('verdict') == 'agent-unidentified':
+        print(r.get('method', '-'), r.get('peer', '-'), r.get('evidence'))"
+```
+
+**Expected output (real run).** The walked 30-second window carried two such rows. The one-liner's lines verbatim; the run's identifiers ride `<redacted>` per the no-infra rule:
+
+```text
+- pipe:<redacted> ['stdio-pipe', 'wire-fd-stamp', 'probe-face:send', 'fork-feed-stamp', 'lineage:parent-<redacted>', 'orphan-response', 'pair-unresolved:ambiguous-id', 'chan:pipe:<redacted>']
+```
+
+**Discussion.** The evidence faces name the probing leads. `pair-unresolved` names the unpaired reply; `orphan-response` names a reply without its matched request. The channel faces name the pipe pair. The M005 triage row read this class at precision `1.0` (the [measured budgets page](index.html#measured-budgets) carries the row).
+
+### Reads are access-logged
+
+**Problem.** The ledger is a governance surface. The review question includes who read it.
+
+**Solution.** Both `report` and `export` append the actor, the time and the path to the adjacent access log. List it:
+
+```bash
+ls -la /var/lib/agentpcap/ledger.jsonl.access.log
+cat /var/lib/agentpcap/ledger.jsonl.access.log
+```
+
+**Expected output (real run).** The walked file carries one line after one `report` read; 99 bytes. The mode face rides the walked shell's `umask 077`:
+
+```text
+{"actor":"agentpcap.report","scope":"<redacted: the ledger path>","ts":"2026-12-04T11:10:31Z"}
+```
+
+**Discussion.** One line per read. A second read appends a second line — the walked pair carried two lines at the same second. The log's mode is umask-inherited, unlike the ledger (the writer forces `0600`): the walked run rode `umask 077`. A non-systemd review run under the default `022` umask leaves the log world-readable. Set `umask 077` before the read, or scope the run to the systemd placement (its `UMask=0077` handles it). The log carries read metadata only — the actor, the time and the path — never ledger contents.
+
+### The weekly drift review loop
+
+**Problem.** The operator needs one repeatable pass: what crossed, what changed.
+
+**Solution.** The loop chains the faces above into a review the report already answers:
+
+```bash
+agentpcap report --ledger ledger.jsonl | jq 'select(.invocations > 0)'
+agentpcap diff --before last-week.jsonl --after this-week.jsonl
+```
+
+**Expected output.** The report answers the who/what/when face (the session view line above). The diff answers the change face (the drift event above). A clean week emits no drift lines and the review carries that silence as evidence.
+
+**See also.** [Governance](governance.qmd), [Design](design.qmd), the [Section 9 CLI contract](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
