@@ -166,3 +166,62 @@ fn l111_foreign_entry_log_refuses_the_scope_bind() {
     assert_eq!(before, after, "the foreign log stays byte-identical");
     assert!(matches!(verify_chain(&ledger), Ok(1)));
 }
+
+#[test]
+fn l111_foreign_owned_log_refuses_the_append() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the ownership face: a planted log the running user does not own
+    // refuses before any mode change or append can touch it. The face
+    // gates through the runner's uid: the planted file chowns to
+    // nobody only where the runner is root (the battery walks as root;
+    // the unprivileged walk skips the chown face and rides the faces
+    // it can carry)
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    let log = dir.path().join("ledger.jsonl.access.log");
+    std::fs::write(&log, b"planted bytes\n").unwrap();
+    let before = std::fs::read(&log).unwrap();
+
+    let euid = unsafe { libc::geteuid() };
+    if euid == 0 {
+        let status = std::process::Command::new("chown")
+            .args(["65534:65534"])
+            .arg(&log)
+            .status()
+            .expect("chown spawns");
+        assert!(status.success(), "the planted file chowns to nobody");
+
+        match log_access(&ledger, "agentpcap.verify") {
+            Err(agentpcap_ledger::LedgerError::Io(e)) => {
+                assert!(
+                    format!("{e}").contains("foreign file"),
+                    "the ownership face names itself: {e}"
+                );
+            }
+            other => panic!("a foreign-owned log refuses the append: {other:?}"),
+        }
+        assert_eq!(
+            before,
+            std::fs::read(&log).unwrap(),
+            "the planted file stays byte-identical"
+        );
+    } else {
+        // the unprivileged walk: the same runner owns the file, so the
+        // ownership face passes and the remaining faces answer (the
+        // content face refuses the planted bytes)
+        match log_access(&ledger, "agentpcap.verify") {
+            Err(agentpcap_ledger::LedgerError::Io(e)) => {
+                assert!(
+                    format!("{e}").contains("agentpcap entry face"),
+                    "the content face names itself: {e}"
+                );
+            }
+            other => panic!("the planted bytes refuse the append: {other:?}"),
+        }
+    }
+}

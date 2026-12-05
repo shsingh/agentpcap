@@ -168,3 +168,126 @@ fn l112_spliced_giant_line_refuses_at_every_gate() {
         "the reader refuses the giant line at the parse gate"
     );
 }
+
+#[test]
+fn l112_long_scope_entry_stays_readable() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the entry-window face: an entry whose scope name rides past the
+    // old 4 KiB head still parses on later reads - the head reads the
+    // WHOLE first line within the 64 KiB window
+    // the deep tree outlives the test's own tempdir: the tempdir drops
+    // with the test, the deep tree rides the OS temp root and clears on
+    // the VM's next cleanup
+    let base = tempfile::tempdir().unwrap().keep();
+    let mut deep = base.clone();
+    // the path rides just under the kernel's PATH_MAX: the scope
+    // entry's own line crosses the old 4 KiB head, so the window face
+    // answers where the truncation face used to block
+    let segment = "d".repeat(209);
+    for _ in 0..19 {
+        deep = deep.join(segment.clone());
+    }
+    std::fs::create_dir_all(&deep).unwrap();
+    let ledger = deep.join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the first access writes the entry with the long canonical scope
+    log_access(&ledger, "agentpcap.first").unwrap();
+    let log = deep.join("ledger.jsonl.access.log");
+    let first_text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        first_text.contains("agentpcap.first"),
+        "the long-scope entry lands"
+    );
+
+    // the later faces parse the long entry and append past it
+    log_access(&ledger, "agentpcap.verify").unwrap();
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        text.contains("agentpcap.verify"),
+        "the later entry rides past the long scope: {text}"
+    );
+    assert!(matches!(agentpcap_ledger::verify_chain(&ledger), Ok(1)));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn l112_rotated_giant_line_skips_bounded() {
+    use agentpcap_ledger::LedgerWriter;
+
+    // the rotated-segment face: a rotated segment never passes the
+    // chain check, so the dedupe key walk is its own gate - a giant
+    // line past the ceiling in a rotated segment keys nothing, and the
+    // real keys before and after it ride (the reviewer's round-19
+    // receipt: a rotated line of MAX+1 bytes previously keyed through
+    // the newline branch)
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let seg = dir.path().join("ledger.jsonl.1");
+
+    // the active ledger: one record, healthy, chains through the gate
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "active", "dedup": "active-key"})).unwrap();
+    drop(w);
+
+    // the rotated segment: a real key, then the giant past-the-ceiling
+    // line, then another real key
+    std::fs::write(
+        &seg,
+        format!(
+            "{{\"event\":\"rotated-a\",\"dedup\":\"rotated-a\",\"prev\":\"\"}}\n{{\"event\":\"giant\",\"dedup\":\"giant-key\",\"blob\":\"{}\"}}\n{{\"event\":\"rotated-b\",\"dedup\":\"rotated-b\",\"prev\":\"\"}}\n",
+            "x".repeat(agentpcap_ledger::MAX_RECORD_BYTES + 1)
+        ),
+    )
+    .unwrap();
+
+    // the reopen rides the healthy active ledger; the dedupe walk
+    // skips the giant line and carries the real rotated keys
+    let mut w2 = LedgerWriter::create(&ledger).unwrap();
+    assert!(
+        w2.append(&json!({"event": "third", "dedup": "third-key"})).is_ok(),
+        "the third record lands after the walked segments"
+    );
+    drop(w2);
+
+    // the reader face: the active ledger still answers its rows
+    let reader = agentpcap_ledger::LedgerReader::open(&ledger, "l112.reader").unwrap();
+    assert_eq!(reader.len(), 2, "the active ledger keeps its rows");
+}
+
+#[test]
+fn l112_stored_directory_scope_survives_a_cwd_change() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+    use std::io::Write as _;
+
+    // the upgrade face: an older build stored the scope WITH its
+    // directory component ("out/ledger.jsonl", relative to that run's
+    // cwd) — a later run from another cwd using the absolute path
+    // binds through the stored scope's file name, and the read rides
+    // instead of blocking the healthy ledger
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("out");
+    std::fs::create_dir_all(&sub).unwrap();
+    let ledger = sub.join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the older build's entry: the relative directory scope
+    let log = sub.join("ledger.jsonl.access.log");
+    let mut f = std::fs::File::create(&log).unwrap();
+    writeln!(f, "{{\"actor\":\"agentpcap.report\",\"scope\":\"out/ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}}").unwrap();
+    drop(f);
+
+    // the later run rides from the root with the absolute path
+    let guard = CwdGuard::set(std::path::Path::new("/"));
+    log_access(&ledger, "agentpcap.verify").expect("the directory scope binds");
+    drop(guard);
+
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.contains("agentpcap.verify"), "the read rides: {text}");
+    assert!(matches!(agentpcap_ledger::verify_chain(&ledger), Ok(1)));
+}

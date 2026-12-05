@@ -222,31 +222,35 @@ fn fnv64(bytes: &[u8]) -> u64 {
 
 
 /// Read one bounded line from `r` into `raw` (the newline stripped).
-/// `Ok(n)` = the bytes consumed; when the cap answers first, `raw`
-/// carries the window's bytes without the newline and `n` rides past
-/// it - the caller's ceiling face decides.
+/// `Ok((body_len, eof))`: the bool carries TRUE only at end-of-input —
+/// an empty line returns `(0, false)`, so the caller skips it and the
+/// events after it never drop. When the cap answers first, `raw`
+/// carries the window's bytes without the newline and `body_len` rides
+/// past it — the caller's ceiling face decides.
 fn read_bounded(
     r: &mut impl std::io::BufRead,
     raw: &mut Vec<u8>,
     cap: usize,
-) -> std::io::Result<usize> {
+) -> std::io::Result<(usize, bool)> {
     let mut consumed = 0usize;
     loop {
         let buf = r.fill_buf()?;
         if buf.is_empty() {
-            return Ok(consumed);
+            return Ok((consumed, true));
         }
         if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
             raw.extend_from_slice(&buf[..pos]);
             r.consume(pos + 1);
-            return Ok(consumed + pos + 1);
+            // the body face: the newline never rides the return — the
+            // caller's ceiling compares body bytes
+            return Ok((consumed + pos, false));
         }
         raw.extend_from_slice(buf);
         let taken = buf.len();
         r.consume(taken);
         consumed += taken;
         if consumed > cap {
-            return Ok(consumed);
+            return Ok((consumed, false));
         }
     }
 }
@@ -269,14 +273,22 @@ fn record(path: PathBuf, source: Option<String>) -> ExitCode {
     let mut n = 0usize;
     loop {
         let mut raw: Vec<u8> = Vec::with_capacity(8192);
-        let read = match read_bounded(&mut r, &mut raw, agentpcap_ledger::MAX_RECORD_BYTES) {
-            Ok(n) => n,
+        // the input face reads the RAW line: an exported row (which
+        // already carries its chain fields) re-imports whole, and the
+        // writer's append guard measures the stored line after the
+        // fresh insertion
+        let (read, eof) = match read_bounded(&mut r, &mut raw, agentpcap_ledger::MAX_RECORD_BYTES)
+        {
+            Ok(face) => face,
             Err(e) => {
                 eprintln!("agentpcap record: stdin read failed: {e}");
                 return ExitCode::FAILURE;
             }
         };
-        if read == 0 {
+        // the tail face: EOF with a non-empty tail still lands the
+        // last event (the c002 fixture shape: records.join with no
+        // trailing newline) - only a truly empty read ends the ingest
+        if eof && raw.is_empty() {
             break;
         }
         n += 1;

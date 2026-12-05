@@ -94,6 +94,14 @@ pub(crate) fn trunc(body: &str) -> String {
 /// never disagree (the Greptile round-3 receipt).
 pub const MAX_RECORD_BYTES: usize = 16 * 1024 * 1024;
 
+/// The chain envelope's headroom: the writer inserts the `prev` hash
+/// and the schema face when it appends, so a record the ingest face
+/// accepts must leave that much room for the stored line to stay
+/// inside [`MAX_RECORD_BYTES`]. Every face measures the stored line —
+/// the input face just reserves this headroom, and a record the ingest
+/// accepts re-exports and re-imports without re-measurement.
+pub const RESERVED_CHAIN_BYTES: usize = 256;
+
 
 #[cfg(unix)]
 fn tighten_opened_log(f: &File) -> Result<(), LedgerError> {
@@ -121,14 +129,33 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
     // the read access rides the flags: the content face reads the
     // opened head before the append lands
     opts.read(true).create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW);
-    let mut f = opts.open(log_path)?;
-    let fmd = f.metadata()?;
+    let file = opts.open(log_path)?;
+    let mut f = BufReader::new(file);
+    let fmd = f.get_ref().metadata()?;
     let lmd = fs::metadata(ledger_path)?;
     if fmd.dev() == lmd.dev() && fmd.ino() == lmd.ino() {
         return Err(LedgerError::Io(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "the access log hard-links the ledger itself",
         )));
+    }
+    // the ownership face: a planted hard link to a file the caller does
+    // not own passes the link and identity faces (protected_hardlinks
+    // allows a user to hard-link a file they own or can write), and the
+    // running user's own log files always carry the running uid - so a
+    // foreign owner answers the refusal before the mode change or the
+    // append could touch it
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        // SAFETY: geteuid carries no memory invariants
+        let euid = unsafe { libc::geteuid() };
+        if fmd.uid() != euid {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log rides a foreign file",
+            )));
+        }
     }
     // the content face, riding the same checked fd: a planted file
     // that is neither empty nor an agentpcap entry log (a copied
@@ -138,15 +165,46 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
     // append or the mode change. The write rides past this face only
     // onto a file that is empty or already ours
     if fmd.len() > 0 {
-        use std::io::Read as _;
-        let mut head = vec![0u8; 4096];
-        let n = f.read(&mut head)?;
-        let head = &head[..n];
-        let first = head
-            .split(|&b| b == b'\n')
-            .next()
-            .unwrap_or_default()
-            .to_vec();
+        use std::io::BufRead;
+        // the complete first-entry face: an entry can carry a long
+        // canonical scope, so the head reads the WHOLE first line
+        // within an explicit 64 KiB window - a truncated entry would
+        // block every later read
+        const MAX_ENTRY_BYTES: usize = 64 * 1024;
+        let mut head: Vec<u8> = Vec::with_capacity(1024);
+        let mut line_complete = false;
+        while !line_complete {
+            let chunk = f.fill_buf()?;
+            if chunk.is_empty() {
+                break;
+            }
+            match chunk.iter().position(|&b| b == b'\n') {
+                Some(pos) => {
+                    head.extend_from_slice(&chunk[..pos]);
+                    let consumed = pos + 1;
+                    f.consume(consumed);
+                    line_complete = true;
+                }
+                None => {
+                    head.extend_from_slice(chunk);
+                    let taken = chunk.len();
+                    f.consume(taken);
+                    if head.len() > MAX_ENTRY_BYTES {
+                        return Err(LedgerError::Io(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "the access log's first entry rides past the entry window",
+                        )));
+                    }
+                }
+            }
+        }
+        if head.is_empty() || !line_complete {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log's first entry never completes",
+            )));
+        }
+        let first = head.to_vec();
         let parsed = serde_json::from_slice::<Value>(&first).ok();
         let ok = parsed
             .as_ref()
@@ -178,26 +236,32 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
             .map(|s| s.to_string());
         let bound = match stored_scope {
             Some(s) => {
-                // the resolution faces, in order: the stored spelling
-                // as written (absolute stays absolute), then the stored
-                // spelling anchored at the LEDGER's own directory (a
-                // relative scope an older build wrote keeps meaning the
-                // same file across cwd changes). Both tie the ledger's
-                // own canonical path before the append rides
+                // the upgrade path for existing logs: the stored scope
+                // rides whatever spelling the older build saw — an
+                // absolute path stays absolute, a relative scope
+                // resolves beside the ledger, and a relative scope with
+                // a directory component binds through its file name.
+                // Every candidate must tie the ledger's own canonical
+                // path before the append rides
                 let here = fs::canonicalize(ledger_path);
-                let stored_here = fs::canonicalize(&s);
-                let stored_by_ledger = fs::canonicalize(
-                    ledger_path
-                        .parent()
-                        .map(|d| d.join(&s))
-                        .unwrap_or_else(|| PathBuf::from(&s)),
-                );
-                match (here, stored_here, stored_by_ledger) {
-                    (Ok(b), Ok(a), _) | (Ok(b), _, Ok(a)) => a == b,
-                    // the stored scope names a path that no longer
-                    // exists: the ledger moved or the log came from
-                    // elsewhere - refuse, the remedy is the operator's
-                    _ => false,
+                // every candidate path: the stored spelling as written,
+                // then the stored spelling anchored at EVERY ancestor of
+                // the ledger's directory — an older build's relative
+                // scope rode that build's cwd, and a cwd change can put
+                // any ancestor above the same ledger. Every candidate
+                // must tie the ledger's own canonical path; a foreign
+                // absolute scope never does
+                let mut candidates: Vec<PathBuf> = vec![PathBuf::from(&s)];
+                for anc in ledger_path.ancestors() {
+                    candidates.push(anc.join(&s));
+                }
+                match here {
+                    Ok(b) => candidates.iter().any(|cand| {
+                        fs::canonicalize(cand)
+                            .map(|a| a == b)
+                            .unwrap_or(false)
+                    }),
+                    Err(_) => false,
                 }
             }
             None => false,
@@ -209,7 +273,7 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
             )));
         }
     }
-    Ok(f)
+    Ok(f.into_inner())
 }
 #[cfg(not(unix))]
 fn open_access_log(log_path: &Path, _ledger_path: &Path) -> Result<File, LedgerError> {
@@ -330,8 +394,12 @@ pub fn log_access(path: &Path, actor: &str) -> Result<(), LedgerError> {
     // re-tightens on the next access, and no pathname resolution runs
     // after the identity check (the round-7 receipt)
     tighten_opened_log(&f)?;
-    f.write_all(serde_json::to_string(&entry).unwrap().as_bytes())?;
-    f.write_all(b"\n")?;
+    // the single-write face: the entry and its newline ride ONE
+    // write_all, so two concurrent logs never interleave a body and a
+    // newline into a joined line the reader would refuse
+    let mut line = serde_json::to_string(&entry).unwrap();
+    line.push('\n');
+    f.write_all(line.as_bytes())?;
     Ok(())
 }
 
@@ -432,6 +500,12 @@ fn dedup_keys(path: &Path) -> Vec<String> {
                     }
                     r.consume(pos + 1);
                     line_done = true;
+                    // the ceiling rides the newline branch too: a line
+                    // whose completed buffer rides past it keys nothing
+                    if buf.len() > MAX_RECORD_BYTES && !oversized {
+                        oversized = true;
+                        buf.clear();
+                    }
                 } else {
                     if !oversized {
                         buf.extend_from_slice(chunk);
