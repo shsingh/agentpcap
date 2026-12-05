@@ -9,41 +9,13 @@
 // row in tests/matrix/LEDGER.md.
 // Cell ledger: tests/matrix/LEDGER.md.
 
-use std::io::Write;
+use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agentpcap"))
 }
 
-fn feed(ledger: &std::path::Path, events: &[&str]) -> Result<(), String> {
-    let mut child = bin()
-        .args(["record", "--ledger"])
-        .arg(ledger)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("agentpcap binary: {e}"))?;
-    child
-        .stdin
-        .take()
-        .expect("stdin piped")
-        .write_all(events.join("\n").as_bytes())
-        .and_then(|_| {
-            child
-                .stdin
-                .take()
-                .map(|mut s| s.write_all(b"\n"))
-                .unwrap_or(Ok(()))
-        })
-        .map_err(|e| e.to_string())?;
-    let st = child.wait().unwrap();
-    if st.success() {
-        Ok(())
-    } else {
-        Err(format!("record exited {st}"))
-    }
-}
 
 fn big(n: usize) -> String {
     "x".repeat(n)
@@ -66,8 +38,12 @@ fn c021_record_refuses_an_oversized_stdin_line() {
         .expect("agentpcap binary");
     {
         let mut stdin = child.stdin.take().expect("stdin piped");
-        write!(stdin, "{{\"event\": \"init\", \"blob\": \"{}\"}}", big(cap)).unwrap();
-        write!(stdin, "\n").unwrap();
+        writeln!(
+            stdin,
+            "{{\"event\": \"init\", \"blob\": \"{}\"}}",
+            big(cap)
+        )
+        .unwrap();
         drop(stdin);
     }
     let st = child.wait().unwrap();
@@ -125,7 +101,7 @@ fn c021_report_refuses_an_oversized_line() {
     let ledger = dir.path().join("ledger.jsonl");
     let cap = agentpcap_ledger::MAX_RECORD_BYTES;
     let mut f = std::fs::File::create(&ledger).unwrap();
-    write!(f, "{{\"event\": \"init\", \"blob\": \"{}\"}}\n", big(cap)).unwrap();
+    writeln!(f, "{{\"event\": \"init\", \"blob\": \"{}\"}}", big(cap)).unwrap();
     drop(f);
 
     let out = bin()

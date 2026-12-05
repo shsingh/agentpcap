@@ -118,8 +118,10 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
     // ever lands on the file the open actually answered
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let mut opts = OpenOptions::new();
-    opts.create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW);
-    let f = opts.open(log_path)?;
+    // the read access rides the flags: the content face reads the
+    // opened head before the append lands
+    opts.read(true).create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    let mut f = opts.open(log_path)?;
     let fmd = f.metadata()?;
     let lmd = fs::metadata(ledger_path)?;
     if fmd.dev() == lmd.dev() && fmd.ino() == lmd.ino() {
@@ -128,11 +130,100 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
             "the access log hard-links the ledger itself",
         )));
     }
+    // the content face, riding the same checked fd: a planted file
+    // that is neither empty nor an agentpcap entry log (a copied
+    // shadow, an arbitrary text or binary - a planted shadow is
+    // neither a symlink the open can reject nor the ledger the
+    // identity check names) refuses the run instead of receiving the
+    // append or the mode change. The write rides past this face only
+    // onto a file that is empty or already ours
+    if fmd.len() > 0 {
+        use std::io::Read as _;
+        let mut head = vec![0u8; 4096];
+        let n = f.read(&mut head)?;
+        let head = &head[..n];
+        let first = head
+            .split(|&b| b == b'\n')
+            .next()
+            .unwrap_or_default()
+            .to_vec();
+        let parsed = serde_json::from_slice::<Value>(&first).ok();
+        let ok = parsed
+            .as_ref()
+            .map(|v: &Value| {
+                matches!(
+                    (v.get("actor"), v.get("ts"), v.get("scope")),
+                    (Some(Value::String(_)), Some(Value::String(_)), Some(Value::String(_)))
+                )
+            })
+            .unwrap_or(false);
+        if !ok {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log does not carry the agentpcap entry face",
+            )));
+        }
+        // the scope binding: the log belongs to THIS ledger - a foreign
+        // copy of a real entry log (hard-linked in from another host's
+        // run) parses cleanly but names another ledger's path in its
+        // first entry, so the append and the mode change refuse there
+        // too. The bind compares CANONICAL paths: a ledger the operator
+        // spells differently between runs (a relative path, a symlink
+        // spelling) stays healthy, and only a genuinely different
+        // ledger's log refuses
+        let stored_scope = parsed
+            .as_ref()
+            .and_then(|v| v.get("scope"))
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string());
+        let bound = match stored_scope {
+            Some(s) => {
+                // the resolution faces, in order: the stored spelling
+                // as written (absolute stays absolute), then the stored
+                // spelling anchored at the LEDGER's own directory (a
+                // relative scope an older build wrote keeps meaning the
+                // same file across cwd changes). Both tie the ledger's
+                // own canonical path before the append rides
+                let here = fs::canonicalize(ledger_path);
+                let stored_here = fs::canonicalize(&s);
+                let stored_by_ledger = fs::canonicalize(
+                    ledger_path
+                        .parent()
+                        .map(|d| d.join(&s))
+                        .unwrap_or_else(|| PathBuf::from(&s)),
+                );
+                match (here, stored_here, stored_by_ledger) {
+                    (Ok(b), Ok(a), _) | (Ok(b), _, Ok(a)) => a == b,
+                    // the stored scope names a path that no longer
+                    // exists: the ledger moved or the log came from
+                    // elsewhere - refuse, the remedy is the operator's
+                    _ => false,
+                }
+            }
+            None => false,
+        };
+        if !bound {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log carries another ledger's scope",
+            )));
+        }
+    }
     Ok(f)
 }
 #[cfg(not(unix))]
 fn open_access_log(log_path: &Path, _ledger_path: &Path) -> Result<File, LedgerError> {
     OpenOptions::new().create(true).append(true).open(log_path).map_err(LedgerError::Io)
+}
+
+/// The scope face the entries carry: the ledger's canonical path, so a
+/// stored entry keeps meaning the same file across working-directory
+/// changes and spelling differences (the round-17 receipt). The
+/// display spelling rides only when canonicalization cannot answer.
+fn canonical_scope(path: &Path) -> String {
+    fs::canonicalize(path)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
 }
 
 
@@ -228,7 +319,7 @@ pub fn log_access(path: &Path, actor: &str) -> Result<(), LedgerError> {
     let entry = json!({
         "actor": actor,
         "ts": now_rfc3339(),
-        "scope": path.display().to_string(),
+        "scope": canonical_scope(path),
     });
     let log_path = PathBuf::from(log);
     // the evidence face: the access entry never lands through a link
@@ -316,22 +407,53 @@ fn dedup_keys(path: &Path) -> Vec<String> {
     /// keys set stays bounded by the caller's window - the read face
     /// never costs the file's own size (the round-8 receipt)
     fn keys_of<R: std::io::BufRead>(mut r: R, out: &mut Vec<String>) {
+        // the streaming key walk carries the same record ceiling the
+        // check, the writer and the reader carry: a segment line past
+        // the ceiling is skipped byte-bounded (the buffer never holds
+        // more than the ceiling), the keys before it ride, and the
+        // lines after it key normally
         let mut buf: Vec<u8> = Vec::with_capacity(8192);
+        let mut discarding = false;
         loop {
             buf.clear();
-            let n = match r.read_until(b'\n', &mut buf) {
-                Ok(n) => n,
-                Err(_) => return,
-            };
-            if n == 0 {
+            let mut line_done = false;
+            let mut oversized = discarding;
+            while !line_done {
+                let chunk = match r.fill_buf() {
+                    Ok(c) => c,
+                    Err(_) => return,
+                };
+                if chunk.is_empty() {
+                    break;
+                }
+                if let Some(pos) = chunk.iter().position(|&b| b == b'\n') {
+                    if !oversized {
+                        buf.extend_from_slice(&chunk[..pos]);
+                    }
+                    r.consume(pos + 1);
+                    line_done = true;
+                } else {
+                    if !oversized {
+                        buf.extend_from_slice(chunk);
+                    }
+                    let taken = chunk.len();
+                    r.consume(taken);
+                    if buf.len() > MAX_RECORD_BYTES {
+                        oversized = true;
+                        buf.clear();
+                    }
+                }
+            }
+            if !line_done {
+                // EOF: the tail (keyed or discarded) answered - done
                 return;
             }
-            while buf.last() == Some(&b'\n') || buf.last() == Some(&b'\r') {
-                buf.pop();
-            }
-            if let Ok(v) = serde_json::from_slice::<Value>(&buf) {
-                if let Some(k) = v["dedup"].as_str() {
-                    out.push(k.to_string());
+            discarding = false;
+            if !oversized && !buf.is_empty() {
+                if let Ok(v) = serde_json::from_slice::<Value>(&buf) {
+                    if let Some(k) = v["dedup"].as_str() {
+                        out.push(k.to_string());
+                    }
                 }
             }
         }

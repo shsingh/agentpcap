@@ -666,7 +666,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
     }
     // The exit feed rides fail-closed beside the fork feed: an attach
     // failure stops the run before a stale entry can ride a row.
-    let mut prog_fork_exit: &mut TracePoint = match bpf
+    let prog_fork_exit: &mut TracePoint = match bpf
         .program_mut("agentpcap_fork_exit")
         .expect("exit feed program")
         .try_into()

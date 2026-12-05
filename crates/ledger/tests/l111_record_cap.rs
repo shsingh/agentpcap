@@ -91,3 +91,78 @@ fn l111_check_refuses_an_oversized_newline_record() {
         ),
     }
 }
+
+#[test]
+fn l111_planted_foreign_log_refuses_the_append() {
+    use agentpcap_ledger::{log_access, verify_chain};
+    use std::io::Write as _;
+
+    // the steering face: a planted hard-linked or copied foreign file
+    // as the access log answers the content face - the entry and the
+    // mode change never reach it, and the ledger stays untouched
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the planted copy of /etc/shadow-shaped content rides the log path
+    let log = dir.path().join("ledger.jsonl.access.log");
+    let mut planted = std::fs::File::create(&log).unwrap();
+    writeln!(planted, "root:$6$salt$hash:20000:0:99999:7:::").unwrap();
+    drop(planted);
+
+    let before = std::fs::read(&log).unwrap();
+    match log_access(&ledger, "agentpcap.verify") {
+        Err(agentpcap_ledger::LedgerError::Io(e)) => {
+            assert!(
+                format!("{e}").contains("agentpcap entry face"),
+                "the content face names itself: {e}"
+            );
+        }
+        other => panic!("a planted foreign log refuses the append: {other:?}"),
+    }
+    // the planted file's bytes never change: no entry, no chmod steer
+    let after = std::fs::read(&log).unwrap();
+    assert_eq!(before, after, "the planted file stays byte-identical");
+    // the ledger still chains and the operator answers normally
+    assert!(matches!(verify_chain(&ledger), Ok(1)));
+}
+
+#[test]
+fn l111_foreign_entry_log_refuses_the_scope_bind() {
+    use agentpcap_ledger::{log_access, verify_chain};
+    use std::io::Write as _;
+
+    // the scope-bind face: a foreign copy of a REAL entry log parses
+    // cleanly but names another ledger's path - the append and the
+    // mode change refuse there, and the planted file stays untouched
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    let log = dir.path().join("ledger.jsonl.access.log");
+    let mut planted = std::fs::File::create(&log).unwrap();
+    writeln!(
+        planted,
+        "{{\"actor\":\"agentpcap.verify\",\"scope\":\"/elsewhere/ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}}"
+    )
+    .unwrap();
+    drop(planted);
+
+    let before = std::fs::read(&log).unwrap();
+    match log_access(&ledger, "agentpcap.verify") {
+        Err(agentpcap_ledger::LedgerError::Io(e)) => {
+            assert!(
+                format!("{e}").contains("another ledger's scope"),
+                "the scope-bind face names itself: {e}"
+            );
+        }
+        other => panic!("a foreign entry log refuses the append: {other:?}"),
+    }
+    let after = std::fs::read(&log).unwrap();
+    assert_eq!(before, after, "the foreign log stays byte-identical");
+    assert!(matches!(verify_chain(&ledger), Ok(1)));
+}
