@@ -239,7 +239,10 @@ fn read_bounded(
         if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
             raw.extend_from_slice(&buf[..pos]);
             r.consume(pos + 1);
-            return Ok(consumed + pos + 1);
+            // the body face: the newline never rides the return - the
+            // caller's ceiling compares body bytes, and a record whose
+            // body is exactly the ceiling imports round-trip
+            return Ok(consumed + pos);
         }
         raw.extend_from_slice(buf);
         let taken = buf.len();
@@ -280,7 +283,7 @@ fn record(path: PathBuf, source: Option<String>) -> ExitCode {
             break;
         }
         n += 1;
-        if read > agentpcap_ledger::MAX_RECORD_BYTES {
+        if read > agentpcap_ledger::MAX_RECORD_BYTES - agentpcap_ledger::RESERVED_CHAIN_BYTES {
             eprintln!(
                 "agentpcap record: event {n} rides past the record ceiling and never lands"
             );

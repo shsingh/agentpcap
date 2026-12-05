@@ -168,3 +168,48 @@ fn l112_spliced_giant_line_refuses_at_every_gate() {
         "the reader refuses the giant line at the parse gate"
     );
 }
+
+#[test]
+fn l112_long_scope_entry_stays_readable() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the entry-window face: an entry whose scope name rides past the
+    // old 4 KiB head still parses on later reads - the head reads the
+    // WHOLE first line within the 64 KiB window
+    // the deep tree outlives the test's own tempdir: the tempdir drops
+    // with the test, the deep tree rides the OS temp root and clears on
+    // the VM's next cleanup
+    let base = tempfile::tempdir().unwrap().keep();
+    let mut deep = base.clone();
+    // the path rides just under the kernel's PATH_MAX: the scope
+    // entry's own line crosses the old 4 KiB head, so the window face
+    // answers where the truncation face used to block
+    let segment = "d".repeat(209);
+    for _ in 0..19 {
+        deep = deep.join(segment.clone());
+    }
+    std::fs::create_dir_all(&deep).unwrap();
+    let ledger = deep.join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the first access writes the entry with the long canonical scope
+    log_access(&ledger, "agentpcap.first").unwrap();
+    let log = deep.join("ledger.jsonl.access.log");
+    let first_text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        first_text.contains("agentpcap.first"),
+        "the long-scope entry lands"
+    );
+
+    // the later faces parse the long entry and append past it
+    log_access(&ledger, "agentpcap.verify").unwrap();
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        text.contains("agentpcap.verify"),
+        "the later entry rides past the long scope: {text}"
+    );
+    assert!(matches!(agentpcap_ledger::verify_chain(&ledger), Ok(1)));
+    let _ = std::fs::remove_dir_all(&base);
+}
