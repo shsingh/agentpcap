@@ -12,7 +12,7 @@ use agentpcap_ledger::{now_rfc3339, LedgerReader, LedgerWriter};
 use agentpcap_reassemble::{Frame, Reassembler};
 use aya::programs::TracePoint;
 use serde_json::{json, Value};
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::os::fd::{AsFd as _, AsRawFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -220,6 +220,37 @@ fn fnv64(bytes: &[u8]) -> u64 {
     h
 }
 
+
+/// Read one bounded line from `r` into `raw` (the newline stripped).
+/// `Ok(n)` = the bytes consumed; when the cap answers first, `raw`
+/// carries the window's bytes without the newline and `n` rides past
+/// it - the caller's ceiling face decides.
+fn read_bounded(
+    r: &mut impl std::io::BufRead,
+    raw: &mut Vec<u8>,
+    cap: usize,
+) -> std::io::Result<usize> {
+    let mut consumed = 0usize;
+    loop {
+        let buf = r.fill_buf()?;
+        if buf.is_empty() {
+            return Ok(consumed);
+        }
+        if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+            raw.extend_from_slice(&buf[..pos]);
+            r.consume(pos + 1);
+            return Ok(consumed + pos + 1);
+        }
+        raw.extend_from_slice(buf);
+        let taken = buf.len();
+        r.consume(taken);
+        consumed += taken;
+        if consumed > cap {
+            return Ok(consumed);
+        }
+    }
+}
+
 fn record(path: PathBuf, source: Option<String>) -> ExitCode {
     let mut writer = match LedgerWriter::create(&path) {
         Ok(w) => w,
@@ -230,11 +261,37 @@ fn record(path: PathBuf, source: Option<String>) -> ExitCode {
     };
     let stdin = std::io::stdin();
     let mut count = 0usize;
-    for (n, line) in stdin.lock().lines().enumerate() {
-        let line = match line {
-            Ok(line) => line,
+    // the ingest rides a bounded line read: a line past the record
+    // ceiling answers the misuse face before anything allocates more
+    // than the read window - a piped export from elsewhere is
+    // untrusted input (the threat model; the round-8 receipt)
+    let mut r = std::io::BufReader::new(stdin.lock());
+    let mut n = 0usize;
+    loop {
+        let mut raw: Vec<u8> = Vec::with_capacity(8192);
+        let read = match read_bounded(&mut r, &mut raw, agentpcap_ledger::MAX_RECORD_BYTES) {
+            Ok(n) => n,
             Err(e) => {
                 eprintln!("agentpcap record: stdin read failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        if read == 0 {
+            break;
+        }
+        n += 1;
+        if read > agentpcap_ledger::MAX_RECORD_BYTES {
+            eprintln!(
+                "agentpcap record: event {n} rides past the record ceiling and never lands"
+            );
+            return ExitCode::FAILURE;
+        }
+        // the ingest face keeps the bytes honest: invalid UTF-8 on
+        // stdin answers the failure face, it never rides lossy
+        let line = match String::from_utf8(raw) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("agentpcap record: event {n} is not valid UTF-8: {e}");
                 return ExitCode::FAILURE;
             }
         };

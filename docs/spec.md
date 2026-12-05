@@ -160,6 +160,8 @@ The ledger is a per-host (and per-node) append-only file of event records in JSO
 
 - Default retention SHOULD be unlimited with explicit rotation; any retention cap MUST be an explicit operator setting.
 
+- A record's serialized line never rides more than 16 MiB: the writer refuses an oversized record at append, and the chain check answers the same face on a file carried past it — the write face and the check face share the constant.
+
 ## 8. Modes
 
 Attributed mode is the default. The TLS-boundary collector (C002) captures plaintext at the host's own TLS libraries through uprobes, in the demonstrated manner of Pixie and AgentSight, so the record carries the method, the arguments, and the result without extra operator work. Attributed capture MUST NOT require TLS termination of any session or a change to any path. Opaque mode (metadata-only: transport features, headers visible before encryption, DNS and SNI evidence) remains available and MAY be selected per host. The mode that produced each event MUST be recorded in the event's `mode` field. A build MUST document its own capability requirements.
