@@ -12,7 +12,7 @@ use agentpcap_ledger::{now_rfc3339, LedgerReader, LedgerWriter};
 use agentpcap_reassemble::{Frame, Reassembler};
 use aya::programs::TracePoint;
 use serde_json::{json, Value};
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::os::fd::{AsFd as _, AsRawFd};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -45,7 +45,7 @@ impl SampleBuf {
     }
 }
 
-const USAGE: &str = "usage: agentpcap record --ledger <path> [--source <face>]\n       agentpcap report --ledger <path>\n       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]\n       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face)";
+const USAGE: &str = "usage: agentpcap record --ledger <path> [--source <face>]\n       agentpcap report --ledger <path>\n       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]\n       agentpcap export --ledger <path> [--follow]\n       agentpcap diff --before <path> --after <path>\n       agentpcap verify --ledger <path>\n       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face;\n        verify re-checks the ledger's hash chain and exits 1 with the failure face on a tampered or torn ledger)";
 
 /// The flag walker: `--flag <value>` pairs and standalone `--flag`
 /// switches. Misuse is the caller's exit-2 face.
@@ -118,6 +118,19 @@ fn main() -> ExitCode {
             flag(&args[1..], "--source", true),
         ),
         (Some("report"), Some(path)) => report(PathBuf::from(path)),
+        (Some("verify"), Some(path)) => {
+            // the misuse face: verify takes exactly `--ledger <path>` —
+            // a misspelled or foreign option answers the usage before
+            // the file opens (the round-1 option face)
+            if args.len() != 3
+                || args[1] != "--ledger"
+                || args.iter().skip(2).any(|a| a.starts_with("--") && a != "--ledger")
+            {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+            verify(PathBuf::from(path))
+        },
         (Some("tap"), Some(path)) => {
             // the misuse face: `--cgroup` present without a valid
             // cgroup id never silently widens capture — the value
@@ -207,6 +220,37 @@ fn fnv64(bytes: &[u8]) -> u64 {
     h
 }
 
+
+/// Read one bounded line from `r` into `raw` (the newline stripped).
+/// `Ok(n)` = the bytes consumed; when the cap answers first, `raw`
+/// carries the window's bytes without the newline and `n` rides past
+/// it - the caller's ceiling face decides.
+fn read_bounded(
+    r: &mut impl std::io::BufRead,
+    raw: &mut Vec<u8>,
+    cap: usize,
+) -> std::io::Result<usize> {
+    let mut consumed = 0usize;
+    loop {
+        let buf = r.fill_buf()?;
+        if buf.is_empty() {
+            return Ok(consumed);
+        }
+        if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+            raw.extend_from_slice(&buf[..pos]);
+            r.consume(pos + 1);
+            return Ok(consumed + pos + 1);
+        }
+        raw.extend_from_slice(buf);
+        let taken = buf.len();
+        r.consume(taken);
+        consumed += taken;
+        if consumed > cap {
+            return Ok(consumed);
+        }
+    }
+}
+
 fn record(path: PathBuf, source: Option<String>) -> ExitCode {
     let mut writer = match LedgerWriter::create(&path) {
         Ok(w) => w,
@@ -217,11 +261,37 @@ fn record(path: PathBuf, source: Option<String>) -> ExitCode {
     };
     let stdin = std::io::stdin();
     let mut count = 0usize;
-    for (n, line) in stdin.lock().lines().enumerate() {
-        let line = match line {
-            Ok(line) => line,
+    // the ingest rides a bounded line read: a line past the record
+    // ceiling answers the misuse face before anything allocates more
+    // than the read window - a piped export from elsewhere is
+    // untrusted input (the threat model; the round-8 receipt)
+    let mut r = std::io::BufReader::new(stdin.lock());
+    let mut n = 0usize;
+    loop {
+        let mut raw: Vec<u8> = Vec::with_capacity(8192);
+        let read = match read_bounded(&mut r, &mut raw, agentpcap_ledger::MAX_RECORD_BYTES) {
+            Ok(n) => n,
             Err(e) => {
                 eprintln!("agentpcap record: stdin read failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        if read == 0 {
+            break;
+        }
+        n += 1;
+        if read > agentpcap_ledger::MAX_RECORD_BYTES {
+            eprintln!(
+                "agentpcap record: event {n} rides past the record ceiling and never lands"
+            );
+            return ExitCode::FAILURE;
+        }
+        // the ingest face keeps the bytes honest: invalid UTF-8 on
+        // stdin answers the failure face, it never rides lossy
+        let line = match String::from_utf8(raw) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("agentpcap record: event {n} is not valid UTF-8: {e}");
                 return ExitCode::FAILURE;
             }
         };
@@ -289,6 +359,33 @@ fn report(path: PathBuf) -> ExitCode {
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
+}
+
+/// The operator's tamper question: does the ledger's hash chain still
+/// hold? `verify_chain` re-walks every `prev` face (spec section 7)
+/// and answers with the record count. A failure face — broken chain,
+/// torn tail, absent file — is the exit-1 answer on stderr, and the
+/// ledger itself never changes under verify.
+fn verify(path: PathBuf) -> ExitCode {
+    // the read rides the access log like every other read face (spec
+    // section 7: ledger access MUST be logged): the `agentpcap.verify`
+    // entry lands before any verification parse, so a tampered or torn
+    // ledger's read still names its actor — the runs that matter for
+    // the audit trail
+    if let Err(e) = agentpcap_ledger::log_access(&path, "agentpcap.verify") {
+        eprintln!("agentpcap verify: {e}");
+        return ExitCode::FAILURE;
+    }
+    match agentpcap_ledger::verify_chain(&path) {
+        Ok(n) => {
+            println!("{n} record(s)");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("agentpcap verify: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// The tap: load the probe, drain the queue, classify, reassemble,
@@ -569,7 +666,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
     }
     // The exit feed rides fail-closed beside the fork feed: an attach
     // failure stops the run before a stale entry can ride a row.
-    let mut prog_fork_exit: &mut TracePoint = match bpf
+    let prog_fork_exit: &mut TracePoint = match bpf
         .program_mut("agentpcap_fork_exit")
         .expect("exit feed program")
         .try_into()

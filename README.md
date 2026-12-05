@@ -141,6 +141,9 @@ agentpcap diff --before monday.jsonl --after friday.jsonl
 
 # the event stream to the policy gate or the estate collector
 agentpcap export --ledger /var/lib/agentpcap/ledger.jsonl --follow
+
+# does the ledger's hash chain still hold? the count, or the failure face
+agentpcap verify --ledger /var/lib/agentpcap/ledger.jsonl
 ```
 
 ## Specification

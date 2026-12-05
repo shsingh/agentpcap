@@ -1,0 +1,77 @@
+---
+title: "Recipe 20 — Ask whether the ledger still chains"
+---
+
+| Subcommand | Category | Level | Time | Tags |
+|---|---|---|---|---|
+| verify | Review | easy | 2 min | integrity |
+
+**Problem.** A review must know the ledger's links still hold before its rows answer anything. The hash chain ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) — every append's `prev` field) binds each record to the line before it.
+
+**Solution.** `verify --ledger <path>` re-walks the chain. A clean face answers with the record count on exit 0. A failure face answers on stderr with exit 1. Those faces: a broken chain, a torn tail, a malformed line, or a path that does not exist. The run writes nothing to the ledger itself. The read leaves its `agentpcap.verify` entry in the adjacent access log, like every other read face:
+
+```bash
+agentpcap verify --ledger ledger.jsonl
+```
+
+**Expected output (real run).** Two ingested events ride a clean chain:
+
+```text
+2 record(s)
+```
+
+The run leaves its read in `ledger.jsonl.access.log`. The entry carries the ledger's canonical path (the walked run):
+
+```text
+{"actor":"agentpcap.verify","scope":"/tmp/ap-verify/ledger.jsonl","ts":"2026-12-05T09:50:45Z"}
+```
+
+Then the file's own bytes change (an edit inside record 0 — `initialize` becomes `INITIALIZE`), and the same command answers:
+
+```text
+agentpcap verify: chain break at record 1
+exit code: 1
+```
+
+A crash mid-append (the file ends without its newline) answers:
+
+```text
+agentpcap verify: torn tail: file does not end with a newline
+exit code: 1
+```
+
+A newline-terminated malformed line answers (the parse rides before any chain compare; the walkthrough appended a junk third record):
+
+```text
+agentpcap verify: record 2 is not a valid JSON object
+exit code: 1
+```
+
+An absent path answers:
+
+```text
+agentpcap verify: io: No such file or directory (os error 2)
+exit code: 1
+```
+
+A misspelled option (`--ledgre`, `--bogus`) answers the usage with exit 2 before the file opens:
+
+```text
+usage: agentpcap record --ledger <path> [--source <face>]
+       agentpcap report --ledger <path>
+       agentpcap tap --ledger <path> [--duration <seconds>] [--cgroup <id>] [--mode opaque]
+       agentpcap export --ledger <path> [--follow]
+       agentpcap diff --before <path> --after <path>
+       agentpcap verify --ledger <path>
+       (--duration 0 runs the capture unbounded; --mode opaque strips the payload content at the feed face;
+        verify re-checks the ledger's hash chain and exits 1 with the failure face on a tampered or torn ledger)
+```
+
+The no-write face rode a sha256 before-and-after check on the ledger. The hash reads the same across the verify run.
+
+**Discussion.** The face checks the links inside the file handed to it. An edit to the final record rides outside it: no later link diverges. A clean removal of trailing records can still answer `0`. The command does not prove completeness or authenticity by itself. The stronger claims ride the operator's own retained record count or hash beside the file. Every other face answers loudly. A review that matters runs `verify` first, then reads. The cells ride [C020](https://github.com/shsingh/agentpcap/blob/main/tests/matrix/LEDGER.md); the library faces carry the rest ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+
+---
+
+ref: the verification walkthrough ran the tree's built binary at head `047eef9` (`047eef911dd5f88bf56c9a5130297c02711a30fa`) on the build VM. The face joins the next tagged release (the walkthrough does not pin rc1). Verified 2026-12-05.
+Hands-on smoke: verified against a fresh build at head `047eef9` on 2026-12-05. The walked outputs quote real runs; the C020 row carries the cell receipts.
