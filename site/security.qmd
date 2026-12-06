@@ -10,10 +10,15 @@ Report security bugs to
 GitHub's private vulnerability reporting:
 [Report a vulnerability](https://github.com/shsingh/agentpcap/security/advisories/new).
 Never open a public issue for an unreported vulnerability. Reports may
-go encrypted to the project's
-[OpenPGP key](https://github.com/shsingh.gpg)
-(`9CB1781DC2BB28D37A0155DCAAF8226F3F4C1712`); advisory text and key
-material live in [SECURITY.md](https://github.com/shsingh/agentpcap/blob/main/SECURITY.md).
+go encrypted to the maintainer's post-quantum OpenPGP certificate
+(`4782E4E6B734FCA0D5DA7EB134089DA2AA306113C755E8290C626905BA1E153E`, RFC 9980):
+fetch by [email lookup](https://keys.openpgp.org/vks/v1/by-email/shain.singh@owasp.org),
+verify the printed fingerprint matches `4782E4E6…` exactly, then encrypt with
+`sq encrypt --for-file`. Clients that auto-fetch keys by email without
+fingerprint verification must not be used for these reports; the full recipe
+and the classical RSA fallback (`9CB1781DC2BB28D37A0155DCAAF8226F3F4C1712`,
+[github.com/shsingh.gpg](https://github.com/shsingh.gpg)) live in
+[SECURITY.md](https://github.com/shsingh/agentpcap/blob/main/SECURITY.md).
 
 ## What counts as a security bug here
 
