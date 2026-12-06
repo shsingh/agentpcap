@@ -1217,13 +1217,22 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             // rides sendto/recvfrom with no connected peer, so the
             // resolver's wildcard-remote skip (ADR-0005) — the
             // socket-unresolved face — must not hide the flow either
-            if class == "socket"
-                && (transport == agentpcap_collector::TRANSPORT_UDP
-                    || transport == "socket-unresolved")
-            {
-                if let Some(face) =
+            if class == "socket" {
+                // the relabel face rides the resolver's proof: a
+                // resolved `udp` row carries the RFC 8999 vneg arm with
+                // it; an unresolved row's family is unknown (AF_UNIX
+                // and raw sockets land there too), so only the
+                // versioned long-header face — the fixed bit and the
+                // dcid bound — may relabel it, and the version-zero arm
+                // alone never does
+                let face = if transport == agentpcap_collector::TRANSPORT_UDP {
                     agentpcap_collector::classify_udp_quic(payload_bytes)
-                {
+                } else if transport == "socket-unresolved" {
+                    agentpcap_collector::classify_udp_quic_versioned(payload_bytes)
+                } else {
+                    None
+                };
+                if let Some(face) = face {
                     transport = "quic";
                     quic_flow = true;
                     quic_face = Some(face);

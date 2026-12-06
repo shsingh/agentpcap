@@ -491,6 +491,25 @@ pub const TRANSPORT_PIPE: &str = "stdio-pipe";
 pub const TRANSPORT_TCP: &str = "tcp";
 pub const TRANSPORT_UDP: &str = "udp";
 
+/// The versioned QUIC face for rows whose socket family the resolver
+/// could not prove: version negotiation rides no fixed bit and no dcid
+/// length face, so on an unknown-family face (AF_UNIX and raw sockets
+/// resolve nothing; the #156 round) the version-zero arm alone can
+/// never relabel a row — only the versioned long headers (v1, v2,
+/// drafts, with the fixed bit and the dcid bound) may. The resolved
+/// `udp` face keeps `classify_udp_quic` with its RFC 8999 vneg arm.
+pub fn classify_udp_quic_versioned(payload: &[u8]) -> Option<&'static str> {
+    if payload.len() < 9 || (payload[0] & 0x80) == 0 {
+        return None;
+    }
+    let ver = u32::from_be_bytes([payload[1], payload[2], payload[3], payload[4]]);
+    match ver {
+        0x0000_0001 | 0x0000_0002 => classify_udp_quic(payload),
+        v if (v & 0xff00_0000) == 0xff00_0000 => classify_udp_quic(payload),
+        _ => None,
+    }
+}
+
 /// The QUIC face (spec section 5's SHOULD): a UDP payload carrying a
 /// QUIC long header is a QUIC datagram — the version face names the
 /// family, and the tap rebuilds the row opaque. The face is symmetric
@@ -704,7 +723,7 @@ pub fn classify_pipe_sample(pid: u32, ppid: u32, comm: &str, first_bytes: &[u8])
 
 #[cfg(test)]
 mod quic_tests {
-    use super::classify_udp_quic;
+    use super::{classify_udp_quic, classify_udp_quic_versioned};
 
     #[test]
     fn quic_v1_long_header_answers() {
@@ -728,6 +747,25 @@ mod quic_tests {
         p.extend_from_slice(&0xff00_001du32.to_be_bytes());
         p.extend_from_slice(&[0x14; 9]); // the dcid length rides twenty
         assert_eq!(classify_udp_quic(&p), Some("quic-draft"));
+    }
+
+    #[test]
+    fn versioned_face_refuses_the_unknown_family_vneg_arm() {
+        // the #156 round: an unresolved row's family is unknown — the
+        // version-zero arm alone never relabels it; the versioned
+        // long-header faces still ride
+        let mut vneg = vec![0b1000_0001];
+        vneg.extend_from_slice(&[0; 4]);
+        vneg.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic_versioned(&vneg), None);
+
+        let mut v1 = vec![0b1100_0000];
+        v1.extend_from_slice(&0x0000_0001u32.to_be_bytes());
+        v1.extend_from_slice(&[0x14; 13]);
+        assert_eq!(
+            classify_udp_quic_versioned(&v1),
+            Some("quic-v1")
+        );
     }
 
     #[test]
