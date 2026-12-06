@@ -88,6 +88,13 @@ fn run_attempt(attempt: usize) -> AttemptFace {
     // record on this kernel), then the ASSERTING frame, then two
     // fillers, then sleeps out the rest. printf rides as a bare
     // builtin (no redirect, no fork) through Stdio::piped() stdout.
+    // THE FINAL SLEEP covers the tap's whole deadline plus its
+    // read-back tail: the duration face starts counting at the probe
+    // LOAD — roughly half a second after this child's spawn — and the
+    // lineage entry dies with the child's own task, so the child must
+    // outlive the LOAD OFFSET + duration + read-back, never the spawn
+    // arithmetic alone (the #161 walk: 4.4 s let the child die ~0.4 s
+    // before the map read-back and the face read pairs=0 every run).
     let frame = format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":131,\"method\":\"tools/list\",\"params\":{{\"marker\":\"{marker_cell}\"}}}}\n"
     );
@@ -100,7 +107,7 @@ fn run_attempt(attempt: usize) -> AttemptFace {
         "{{\"jsonrpc\":\"2.0\",\"id\":130,\"method\":\"tools/list\",\"params\":{{\"marker\":\"{ghost_marker}\"}}}}\n"
     );
     let cmd = format!(
-        "sleep 0.3; printf '{}'; sleep 0.4; printf '{}'; sleep 0.4; printf '{}'; sleep 0.4; printf '{}'; sleep 4.4",
+        "sleep 0.3; printf '{}'; sleep 0.4; printf '{}'; sleep 0.4; printf '{}'; sleep 0.4; printf '{}'; sleep 6.5",
         ghost, frame, filler, filler
     );
     let mut child = Command::new("sh")
