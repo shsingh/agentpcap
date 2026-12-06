@@ -39,10 +39,9 @@ fn r127_the_absorb_gate_compares_the_parked_body_and_names_the_copy_peer() {
         "jsonrpc": "2.0", "id": 9, "method": "tools/call",
         "params": {"name": "read", "arguments": {"path": "r127-second"}}
     });
-    assert!(
-        r.feed(frame("pipe:90", 1010, 100, parked.clone()))
-            .is_empty()
-    );
+    assert!(r
+        .feed(frame("pipe:90", 1010, 100, parked.clone()))
+        .is_empty());
     // the writer's own echo copy of the parked call absorbs, and the
     // row names the copy's own channel face
     assert!(
@@ -67,39 +66,29 @@ fn r127_the_absorb_gate_compares_the_parked_body_and_names_the_copy_peer() {
             .collect::<Vec<_>>()
     );
     let own: Vec<_> = loss.iter().filter(|e| e.peer == "pipe:90").collect();
-    let copies: Vec<_> = loss
-        .iter()
-        .filter(|e| e.peer == "unresolved")
-        .collect();
+    let copies: Vec<_> = loss.iter().filter(|e| e.peer == "unresolved").collect();
     assert_eq!(
         copies.len(),
         1,
         "the different-body copy parks its own row, never absorbs: {loss:?}"
     );
-    assert_eq!(
-        own.len(),
-        1,
-        "the parked call keeps its own row: {loss:?}"
-    );
+    assert_eq!(own.len(), 1, "the parked call keeps its own row: {loss:?}");
     let ev = own[0].evidence.as_deref().unwrap_or(&[]);
     assert!(
         ev.iter().any(|e| e == "echo-copy-absorbed"),
         "the absorb face rides the row's evidence: {ev:?}"
     );
     assert!(
-        ev.iter()
-            .any(|e| e == "echo-copy-peer:unresolved"),
+        ev.iter().any(|e| e == "echo-copy-peer:unresolved"),
         "the absorbed copy's own peer rides the row's evidence: {ev:?}"
     );
     assert!(
-        !copies
+        !copies.iter().any(|e| e
+            .evidence
+            .as_deref()
+            .unwrap_or(&[])
             .iter()
-            .any(|e| e
-                .evidence
-                .as_deref()
-                .unwrap_or(&[])
-                .iter()
-                .any(|f| f == "echo-copy-absorbed")),
+            .any(|f| f == "echo-copy-absorbed")),
         "the unabsorbed copy never borrows the absorb face"
     );
 }

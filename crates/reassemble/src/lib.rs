@@ -159,18 +159,15 @@ struct Pending {
     /// The probe direction face (send | receive): the same call seen
     /// by both endpoints carries one copy per direction.
     probe_face: Option<String>,
-    /// The request body's FNV face, computed ONCE at park (the #169
-    /// reviewer round): the echo index keys it and the narrow absorb
-    /// face verifies against it — the parked request is never
-    /// re-serialized inside the capture loop.
-    body_hash: u64,
 }
 
 /// One echo-absorb slot (the narrow C126 face, the #169 reviewer
 /// round): the parked request's position inside the short-lived index
 /// keyed (transport, body hash). Entries ride their one-second bucket
 /// (a stale second never absorbs) and carry the pending's OWN writer
-/// pid — the face that ties a dying-writer copy to its call.
+/// pid — the face that ties a dying-writer copy to its call. The
+/// running second's slots all stay (two parks in one second never
+/// erase each other); only the expired seconds leave.
 struct EchoCopy {
     /// The parked request's observation second (the 19-char bucket).
     bucket: String,
@@ -270,8 +267,9 @@ pub struct Reassembler {
     /// answers one hash lookup over same-second, same-pid candidates
     /// instead of walking the whole pending map, and no parked request
     /// is re-serialized in the loop (its hash rode the park once).
-    /// Entries expire with their second bucket and the sweep clears
-    /// the index whole between windows.
+    /// Entries expire with their second bucket: the sweep keeps the
+    /// RUNNING second's slots (a request and its unresolved copy can
+    /// straddle a sweep boundary) and drops the expired ones.
     echo_index: HashMap<(String, u64), Vec<EchoCopy>>,
 }
 
@@ -388,10 +386,16 @@ impl Reassembler {
             done.clear();
             self.sessions.contains_key(peer) || self.pending.contains_key(peer)
         });
-        // the echo candidates ride one-second buckets: the sweep clears
-        // the index whole (stale seconds never absorb, and the face
-        // never grows with old windows)
-        self.echo_index.clear();
+        // the echo candidates ride one-second buckets: the sweep drops
+        // the expired seconds and keeps the RUNNING second's slots —
+        // a request and its unresolved copy can straddle a sweep
+        // boundary, and the copy must still find its own park (the
+        // #169 reviewer round). The face never grows with old windows.
+        let now_second = now_rfc3339().get(..19).unwrap_or_default().to_string();
+        self.echo_index.retain(|_, slots| {
+            slots.retain(|e| e.bucket == now_second);
+            !slots.is_empty()
+        });
         out
     }
 
@@ -494,12 +498,16 @@ impl Reassembler {
         // absorbs into a pending ONLY when the evidence ties it to the
         // SAME call: the pending's OWN writer pid, the SAME transport
         // class, the SAME body hash and the SAME one-second observation
-        // bucket. A distinct client's unresolved copy answers a
+        // bucket — and the final gate compares the parked `req` value
+        // with the copy's own body: the hash stays the INDEX face (the
+        // slot lookup), so a payload whose fnv64 collides never
+        // absorbs. A distinct client's unresolved copy answers a
         // different pid, never absorbs, and parks its own loss row —
         // capture loss degrades the ledger, it never silently narrows.
         // The absorbed copy parks no second record, and the pending
-        // row's evidence carries `echo-copy-absorbed` so the ledger
-        // keeps the third observation's receipt.
+        // row's evidence carries `echo-copy-absorbed` plus the copy's
+        // OWN peer, so the ledger keeps the second observation's
+        // receipt and names its channel face.
         //
         // The walk rides the short-lived echo index: ONE hash lookup
         // keyed (transport, body hash) over the running second's slots,
@@ -540,8 +548,12 @@ impl Reassembler {
                     continue;
                 };
                 if let Some(p) = v.iter_mut().find(|p| {
+                    // the BYTE face (the #169 reviewer round): the gate
+                    // compares the parked body itself — the hash rides
+                    // the index only, so a colliding payload never
+                    // absorbs another call away
                     p.pid == frame.pid
-                        && p.body_hash == copy_hash
+                        && p.req == new_payload
                         && p.observed_ts.get(..19) == Some(obs_second.as_str())
                 }) {
                     if !p
@@ -550,6 +562,13 @@ impl Reassembler {
                         .any(|e| e == "echo-copy-absorbed")
                     {
                         p.tap_evidence.push("echo-copy-absorbed".to_string());
+                    }
+                    // the copy's OWN channel face rides the row's
+                    // evidence: the ledger names the absorbed
+                    // observation's own peer
+                    let copy_peer = format!("echo-copy-peer:{}", frame.peer);
+                    if !p.tap_evidence.contains(&copy_peer) {
+                        p.tap_evidence.push(copy_peer);
                     }
                     return vec![];
                 }
@@ -603,9 +622,10 @@ impl Reassembler {
             }
             self.obs_seq += 1;
             // the echo-index slot (the narrow absorb face's lookup
-            // key): the body hash computes ONCE here and rides both the
-            // slot and the parked record — the capture loop never
-            // re-serializes a parked request
+            // key): the body hash computes ONCE here and rides the
+            // slot — the index stays the hash face, the parked record
+            // never re-serializes, and the absorb gate verifies the
+            // body itself
             let parked_ts = now_rfc3339();
             let body_hash = fnv64(
                 serde_json::to_vec(&new_payload)
@@ -617,7 +637,11 @@ impl Reassembler {
                 .echo_index
                 .entry((frame.transport.clone(), body_hash))
                 .or_default();
-            slots.retain(|e| e.bucket != obs_second);
+            // the RUNNING second's slots all stay (the #169 reviewer
+            // round): two parks in one second ride two slots, so each
+            // writer's own copy finds its own park — only the expired
+            // seconds leave, and the index face stays bounded
+            slots.retain(|e| e.bucket == obs_second);
             slots.push(EchoCopy {
                 bucket: obs_second,
                 pid: frame.pid,
@@ -634,7 +658,6 @@ impl Reassembler {
                 comm: frame.comm.clone(),
                 tap_evidence: frame.tap_evidence.clone(),
                 observed_ts: parked_ts,
-                body_hash,
                 seq_at_park: self.obs_seq,
                 parked_at: Instant::now(),
                 sock_local: pending_local.clone(),
