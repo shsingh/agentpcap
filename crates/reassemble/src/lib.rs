@@ -159,6 +159,11 @@ struct Pending {
     /// The probe direction face (send | receive): the same call seen
     /// by both endpoints carries one copy per direction.
     probe_face: Option<String>,
+    /// The park's body hash (the echo index's second key half, the
+    /// #169 reviewer round): computed once at the park where the slot
+    /// is built, so the completion face finds the pending's own slot
+    /// bucket without re-serializing the body at the bind face.
+    echo_hash: u64,
 }
 
 /// One echo-absorb slot (the narrow C126 face, the #169 reviewer
@@ -179,6 +184,11 @@ struct EchoCopy {
     key: String,
     /// The parked request's id.
     id: String,
+    /// The park's observation sequence (the Pending's `seq_at_park`):
+    /// the completion face removes exactly this park's slot, so two
+    /// parks of one id within the same second never remove each
+    /// other's slot.
+    seq: u64,
 }
 
 struct PendingBucket {
@@ -647,6 +657,7 @@ impl Reassembler {
                 pid: frame.pid,
                 key: key.clone(),
                 id: id.clone(),
+                seq: self.obs_seq,
             });
             bucket.by_id.entry(id.clone()).or_default().push(Pending {
                 transport: frame.transport.clone(),
@@ -667,6 +678,7 @@ impl Reassembler {
                     .find_map(|e| {
                         e.strip_prefix("probe-face:").map(|v| v.to_string())
                     }),
+                echo_hash: body_hash,
             });
         }
         vec![]
@@ -806,6 +818,25 @@ impl Reassembler {
     }
 
     // -- response path ---------------------------------------------------
+
+    /// The echo slot's completion face (the #169 reviewer round): the
+    /// bound pending left the map, its index slot leaves at the same
+    /// face — the finished calls never ride another copy's candidate
+    /// scan, and the slot list stays the live calls of the running
+    /// second. The removal rides the park's own (transport, body
+    /// hash) bucket and matches the park's observation sequence, so a
+    /// sibling park (one id reused inside the second, byte-identical
+    /// bodies) never loses its own slot, and the bind face never
+    /// re-serializes.
+    fn echo_slot_remove(&mut self, p: &Pending) {
+        let key = (p.transport.clone(), p.echo_hash);
+        if let Some(slots) = self.echo_index.get_mut(&key) {
+            slots.retain(|e| e.seq != p.seq_at_park);
+            if slots.is_empty() {
+                self.echo_index.remove(&key);
+            }
+        }
+    }
 
     fn on_response(&mut self, frame: Frame, id: String) -> Vec<Event> {
         // Bind the response to its pending request. The pipe class
@@ -1035,6 +1066,11 @@ impl Reassembler {
         let Some((bind_key, p)) = bound else {
             return vec![self.emit_orphan(frame, vec!["orphan-response".into()])];
         };
+        // the completion face removes the pending's echo slot at the
+        // same face the bind removed the pending (the #169 reviewer
+        // round): the finished call's slot never rides another copy's
+        // candidate scan
+        self.echo_slot_remove(&p);
         // the merge binds the result member, or the error member when
         // the response carries one: the error face rides the evidence
         // and the payload both
