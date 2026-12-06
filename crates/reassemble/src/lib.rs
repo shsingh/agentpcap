@@ -451,6 +451,43 @@ impl Reassembler {
             .iter()
             .find_map(|e| e.strip_prefix("local-end:").map(|v| v.to_string()));
         let new_payload = frame.payload.clone();
+        // the dead-sink echo absorb (the C126/C116b family, issue
+        // #161): a dying-writer copy — its own fd resolve failed inside
+        // the pop window — whose body matches a same-transport pending
+        // parked within the same ONE-SECOND observation bucket never
+        // parks a second record; the writer's own copy already carries
+        // the ledger face and the emit path must not mint a second
+        // event for one logical frame. Equal content alone never
+        // proves the same call for a RESOLVED copy: the fd-unresolved
+        // face names the second observation of one frame, never a new
+        // call; a real same-body call past the bucket keys its own
+        // bucket and rides (the C116b honest-race note).
+        if frame
+            .tap_evidence
+            .iter()
+            .any(|e| e == "fd-unresolved-at-pop")
+        {
+            let body_hash = fnv64(
+                serde_json::to_vec(&new_payload)
+                    .unwrap_or_default()
+                    .as_slice(),
+            );
+            let now_bucket = &now_rfc3339()[..19];
+            let twin = self.pending.values().any(|b| {
+                b.by_id.values().flatten().any(|p| {
+                    p.transport == frame.transport
+                        && p.observed_ts.get(..19) == Some(now_bucket)
+                        && fnv64(
+                            serde_json::to_vec(&p.req)
+                                .unwrap_or_default()
+                                .as_slice(),
+                        ) == body_hash
+                })
+            });
+            if twin {
+                return vec![];
+            }
+        }
         // the observation merge face: the same call observed by both
         // its endpoints parks once. A same-id copy whose own endpoint
         // differs from the existing copy's, and whose body matches it,

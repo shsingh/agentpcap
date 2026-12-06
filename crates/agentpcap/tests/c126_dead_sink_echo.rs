@@ -3,10 +3,14 @@
 // sink that /dev/nulls it and DIES inside the pop window rides TWO
 // candidate writes — the writer's pipe write, and the sink's echo
 // write to its /dev/null fd after the fd resolve failed. The
-// unresolved loss rows key the CONTENT hash inside a one-second
-// observation bucket, so the echo copy keys the face the writer's
-// first copy keyed and the ledger's Duplicate face absorbs it: one
-// record per logical frame, never a real-call disappearance past it.
+// reassembler's park face absorbs the dying-writer echo copy (issue
+// #161): a copy carrying fd-unresolved-at-pop whose body matches a
+// same-transport pending parked within the same ONE-SECOND observation
+// bucket never parks a second record — the writer's own copy carries
+// the ledger face and the emit path mints no second event for one
+// logical frame. Equal content alone never proves the same call for a
+// RESOLVED copy; a real same-body call past the bucket keys its own
+// bucket and rides.
 // Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
 
 fn bin() -> &'static str {
