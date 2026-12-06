@@ -41,7 +41,7 @@ general-availability gate (`2026.01`) is next.
 | 2026.01-alpha1 | one lab host, one stdio MCP client and server | ledger chain verifies after rotation; no path writes; tool messages present in the ledger |
 | 2026.01-alpha2 | the fleet plus remote Streamable HTTP, attributed mode active on every host | M003 coverage matrix; M004 capability drift |
 | 2026.01-rc1 | full fleet with seeded shadow deployments | M001 recall, M002 overhead delta, M003 full matrix, M004 fidelity, M005 triage precision, M006 handoff latency — gate rule: M001 passing with M003 at M002 cost |
-| 2026.01 | general availability | the rc1 six-measurement gate re-runs on the `2026.01` tag at the release-binary face — same budgets, every MUST shipped, the QUIC SHOULD face carried ([PR #164](https://github.com/shsingh/agentpcap/pull/164)), the placement caveats named verbatim |
+| 2026.01 | general availability | [ADR-0015](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0015-2026.01-general-availability-gate.md) defines the face: the rc1 six-measurement gate re-runs on the tagged source build — same budgets, every MUST shipped, the QUIC SHOULD face carried ([PR #164](https://github.com/shsingh/agentpcap/pull/164)), the placement caveats named verbatim |
 
 ## 2026.01-alpha1 — MVP: the stdio class, end to end
 
