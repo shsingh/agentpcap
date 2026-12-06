@@ -57,12 +57,14 @@ fn r128_multichannel_copy_parks_its_own_row() {
             .feed(dying(frame("unresolved", 4001, 0, req.clone())))
             .is_empty());
         // the second call: the SAME pid, the SAME bytes, a DIFFERENT
-        // live channel face — the echo absorb's channel face refuses
-        // it, so the copy parks its own unresolved row
+        // live channel face — the dying face rides (the fd-unresolved
+        // shape enters the absorb branch) AND the copy names another
+        // connector: the echo absorb's channel face refuses it, so the
+        // copy parks its own unresolved row behind the writer's pending
         let multichannel = {
             let mut f = frame("unresolved", 4001, 0, req.clone());
             f.tap_evidence.push("chan:secondary".into());
-            f
+            dying(f)
         };
         let _outcome = r.feed(multichannel);
         let end = now_rfc3339();
