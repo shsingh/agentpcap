@@ -251,31 +251,46 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
                 // any ancestor above the same ledger. Every candidate
                 // must tie the ledger's own canonical path; a foreign
                 // absolute scope never does
-                // the upgrade face rides only scopes WITH a directory
-                // component: the stored spelling anchored at every
-                // ancestor of the ledger's directory — the older
-                // build's `out/ledger.jsonl` example binds at the
-                // ancestor above `out/`. A bare file name carries NO
-                // ledger identity, so it binds only through the
-                // spelling as written: the parent/ancestor tie on a
-                // bare name would accept a foreign log planted beside
-                // every same-named ledger on the host
-                let has_directory = Path::new(&s)
-                    .parent()
-                    .map(|d| !d.as_os_str().is_empty())
-                    .unwrap_or(false);
+                // the spelling face: fold the `.` components FIRST —
+                // a lexical parent() call counts `./ledger.jsonl`
+                // (parent `.`) as a component scope, and the
+                // canonicalized ancestor candidates then tie the ledger
+                // beside it (the round-#163 receipt: the two-character
+                // spelling restored the bare-name bind). A `.` never
+                // crosses a symlink, so folding one stays honest; a
+                // `..` DOES — the kernel resolves `a/..` through a
+                // symlink into another directory's face — so ANY `..`
+                // component (or an absolute or prefixed spelling) takes
+                // the as-written-only face: the scope binds where the
+                // spelling resolves, never through a lexical fold (the
+                // #165 receipt: `link/../out/ledger.jsonl` folded to
+                // `out/ledger.jsonl` and tied a ledger the spelling
+                // never resolves to)
+                let mut comps: Vec<std::ffi::OsString> = Vec::new();
+                let mut anchored = true;
+                for comp in Path::new(&s).components() {
+                    match comp {
+                        std::path::Component::CurDir => {}
+                        std::path::Component::Normal(n) => {
+                            comps.push(n.to_os_string())
+                        }
+                        std::path::Component::Prefix(_)
+                        | std::path::Component::RootDir
+                        | std::path::Component::ParentDir => {
+                            anchored = false;
+                            break;
+                        }
+                    }
+                }
                 let mut candidates: Vec<PathBuf> = vec![PathBuf::from(&s)];
-                if has_directory {
-                    // the component face: the stored scope rides the
-                    // ledger's own directory chain — every ancestor
-                    // anchors the same stored name, and one of them
-                    // ties the ledger the older run actually read
+                if anchored && comps.len() > 1 {
+                    let norm: PathBuf = comps.iter().collect();
                     for anc in ledger_path
                         .to_path_buf()
                         .into_boxed_path()
                         .ancestors()
                     {
-                        candidates.push(anc.join(&s));
+                        candidates.push(anc.join(&norm));
                     }
                 }
                 match here {
