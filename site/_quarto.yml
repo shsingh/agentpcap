@@ -59,6 +59,7 @@ website:
                 - recipes-17-access-log.qmd
                 - recipes-18-unidentified-triage.qmd
                 - recipes-19-weekly-drift-loop.qmd
+                - recipes-20-verify-ledger.qmd
         - section: "Build"
           href: roadmap.qmd
           contents:

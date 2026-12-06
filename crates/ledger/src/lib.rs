@@ -12,7 +12,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufWriter, Write};
+use std::io::{BufReader, BufWriter, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -86,43 +86,321 @@ pub(crate) fn trunc(body: &str) -> String {
     hex::encode(d)[..16].to_string()
 }
 
-/// Verify one in-memory record sequence against the chain rule.
-/// Shared by `check` and the conformance runner.
-pub(crate) fn chain_of(lines: &[&str]) -> Result<(), LedgerError> {
-    // Line 0 is genesis (empty `prev`) or a carried hash from a closed
-    // segment after rotation. In-file chaining is enforced from line 1.
+/// The record ceiling: one ledger line never rides more than this.
+/// The writer refuses an oversized record at append (the face stays
+/// honest at the write, never only at the read-back), and the
+/// streaming chain check answers the same face on a file carried past
+/// it. The two faces share the constant so the write and the check
+/// never disagree (the Greptile round-3 receipt).
+pub const MAX_RECORD_BYTES: usize = 16 * 1024 * 1024;
+
+/// The chain envelope's headroom: the writer inserts the `prev` hash
+/// and the schema face when it appends, so a record the ingest face
+/// accepts must leave that much room for the stored line to stay
+/// inside [`MAX_RECORD_BYTES`]. Every face measures the stored line —
+/// the input face just reserves this headroom, and a record the ingest
+/// accepts re-exports and re-imports without re-measurement.
+pub const RESERVED_CHAIN_BYTES: usize = 256;
+
+
+#[cfg(unix)]
+fn tighten_opened_log(f: &File) -> Result<(), LedgerError> {
+    // the mode rides the checked fd: no path resolution ever runs
+    // after the identity check, so a swapped pathname cannot steer a
+    // root chmod at a foreign file (the round-7 receipt: the path
+    // chmod face was a setuid-stripping DoS at root)
+    use std::os::unix::io::AsRawFd;
+    let rc = unsafe { libc::fchmod(f.as_raw_fd(), 0o600) };
+    if rc != 0 {
+        return Err(LedgerError::Io(std::io::Error::last_os_error()));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerError> {
+    // the race face: the check-then-open gap lets a writer swap the
+    // log for a symlink or a ledger hard link. The open itself refuses
+    // the symlink (O_NOFOLLOW), and the post-open identity check ties
+    // the fd to a file the ledger does not hard-link - the write only
+    // ever lands on the file the open actually answered
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let mut opts = OpenOptions::new();
+    // the read access rides the flags: the content face reads the
+    // opened head before the append lands
+    opts.read(true).create(true).append(true).mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    let file = opts.open(log_path)?;
+    let mut f = BufReader::new(file);
+    let fmd = f.get_ref().metadata()?;
+    let lmd = fs::metadata(ledger_path)?;
+    if fmd.dev() == lmd.dev() && fmd.ino() == lmd.ino() {
+        return Err(LedgerError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "the access log hard-links the ledger itself",
+        )));
+    }
+    // the ownership face: a planted hard link to a file the caller does
+    // not own passes the link and identity faces (protected_hardlinks
+    // allows a user to hard-link a file they own or can write), and the
+    // running user's own log files always carry the running uid - so a
+    // foreign owner answers the refusal before the mode change or the
+    // append could touch it
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        // SAFETY: geteuid carries no memory invariants
+        let euid = unsafe { libc::geteuid() };
+        if fmd.uid() != euid {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log rides a foreign file",
+            )));
+        }
+    }
+    // the content face, riding the same checked fd: a planted file
+    // that is neither empty nor an agentpcap entry log (a copied
+    // shadow, an arbitrary text or binary - a planted shadow is
+    // neither a symlink the open can reject nor the ledger the
+    // identity check names) refuses the run instead of receiving the
+    // append or the mode change. The write rides past this face only
+    // onto a file that is empty or already ours
+    if fmd.len() > 0 {
+        use std::io::BufRead;
+        // the complete first-entry face: an entry can carry a long
+        // canonical scope, so the head reads the WHOLE first line
+        // within an explicit 64 KiB window - a truncated entry would
+        // block every later read
+        const MAX_ENTRY_BYTES: usize = 64 * 1024;
+        let mut head: Vec<u8> = Vec::with_capacity(1024);
+        let mut line_complete = false;
+        while !line_complete {
+            let chunk = f.fill_buf()?;
+            if chunk.is_empty() {
+                break;
+            }
+            match chunk.iter().position(|&b| b == b'\n') {
+                Some(pos) => {
+                    head.extend_from_slice(&chunk[..pos]);
+                    let consumed = pos + 1;
+                    f.consume(consumed);
+                    line_complete = true;
+                }
+                None => {
+                    head.extend_from_slice(chunk);
+                    let taken = chunk.len();
+                    f.consume(taken);
+                    if head.len() > MAX_ENTRY_BYTES {
+                        return Err(LedgerError::Io(std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "the access log's first entry rides past the entry window",
+                        )));
+                    }
+                }
+            }
+        }
+        if head.is_empty() || !line_complete {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log's first entry never completes",
+            )));
+        }
+        let first = head.to_vec();
+        let parsed = serde_json::from_slice::<Value>(&first).ok();
+        let ok = parsed
+            .as_ref()
+            .map(|v: &Value| {
+                matches!(
+                    (v.get("actor"), v.get("ts"), v.get("scope")),
+                    (Some(Value::String(_)), Some(Value::String(_)), Some(Value::String(_)))
+                )
+            })
+            .unwrap_or(false);
+        if !ok {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log does not carry the agentpcap entry face",
+            )));
+        }
+        // the scope binding: the log belongs to THIS ledger - a foreign
+        // copy of a real entry log (hard-linked in from another host's
+        // run) parses cleanly but names another ledger's path in its
+        // first entry, so the append and the mode change refuse there
+        // too. The bind compares CANONICAL paths: a ledger the operator
+        // spells differently between runs (a relative path, a symlink
+        // spelling) stays healthy, and only a genuinely different
+        // ledger's log refuses
+        let stored_scope = parsed
+            .as_ref()
+            .and_then(|v| v.get("scope"))
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string());
+        let bound = match stored_scope {
+            Some(s) => {
+                // the upgrade path for existing logs: the stored scope
+                // rides whatever spelling the older build saw — an
+                // absolute path stays absolute, a relative scope
+                // resolves beside the ledger, and a relative scope with
+                // a directory component binds through its file name.
+                // Every candidate must tie the ledger's own canonical
+                // path before the append rides
+                let here = fs::canonicalize(ledger_path);
+                // every candidate path: the stored spelling as written,
+                // then the stored spelling anchored at EVERY ancestor of
+                // the ledger's directory — an older build's relative
+                // scope rode that build's cwd, and a cwd change can put
+                // any ancestor above the same ledger. Every candidate
+                // must tie the ledger's own canonical path; a foreign
+                // absolute scope never does
+                let mut candidates: Vec<PathBuf> = vec![PathBuf::from(&s)];
+                for anc in ledger_path.ancestors() {
+                    candidates.push(anc.join(&s));
+                }
+                match here {
+                    Ok(b) => candidates.iter().any(|cand| {
+                        fs::canonicalize(cand)
+                            .map(|a| a == b)
+                            .unwrap_or(false)
+                    }),
+                    Err(_) => false,
+                }
+            }
+            None => false,
+        };
+        if !bound {
+            return Err(LedgerError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "the access log carries another ledger's scope",
+            )));
+        }
+    }
+    Ok(f.into_inner())
+}
+#[cfg(not(unix))]
+fn open_access_log(log_path: &Path, _ledger_path: &Path) -> Result<File, LedgerError> {
+    OpenOptions::new().create(true).append(true).open(log_path).map_err(LedgerError::Io)
+}
+
+/// The scope face the entries carry: the ledger's canonical path, so a
+/// stored entry keeps meaning the same file across working-directory
+/// changes and spelling differences (the round-17 receipt). The
+/// display spelling rides only when canonicalization cannot answer.
+fn canonical_scope(path: &Path) -> String {
+    fs::canonicalize(path)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
+}
+
+
+/// Verify a single ledger file. Returns the record count and the hash
+/// of the last record body.
+fn check(path: &Path) -> Result<(usize, String), LedgerError> {
+    // the streaming walk: a ledger handed to the operator can ride any
+    // size, and the check reads line by line — the memory face stays
+    // O(record), never O(file) (the Greptile round-2 receipt)
+    const MAX_LINE_BYTES: usize = MAX_RECORD_BYTES;
+    let f = fs::File::open(path)?;
+    let mut r = BufReader::new(f);
     let mut expected = String::new();
-    for (i, line) in lines.iter().enumerate() {
-        let v: Value = serde_json::from_str(line).map_err(|_| LedgerError::Format(i))?;
+    let mut count: usize = 0;
+    let mut last_body = String::new();
+    loop {
+        // the bounded face: one line at a time, cap-checked bite by
+        // bite — a path like /dev/zero answers the parse face instead
+        // of owning the machine's memory, and the memory face stays
+        // O(record), never O(file)
+        let mut chunk: Vec<u8> = Vec::with_capacity(8192);
+        let mut hit_newline = false;
+        while !hit_newline {
+            let buf = r.fill_buf()?;
+            if buf.is_empty() {
+                break;
+            }
+            if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+                chunk.extend_from_slice(&buf[..pos]);
+                let consumed = pos + 1;
+                r.consume(consumed);
+                hit_newline = true;
+            } else {
+                chunk.extend_from_slice(buf);
+                let taken = buf.len();
+                r.consume(taken);
+                if chunk.len() > MAX_LINE_BYTES {
+                    // the record ceiling landed without a newline: the
+                    // file carries something that is not a record
+                    return Err(LedgerError::Format(count));
+                }
+            }
+        }
+        if !hit_newline {
+            if chunk.is_empty() {
+                break;
+            }
+            // the file's final line never terminated: crash mid-append
+            return Err(LedgerError::TornTail);
+        }
+        // the record ceiling answers BOTH branches: the newline branch
+        // rides the same check as the no-newline one, so the check face
+        // and the append face can never disagree (the round-5 receipt)
+        if chunk.len() > MAX_LINE_BYTES {
+            return Err(LedgerError::Format(count));
+        }
+        let line = String::from_utf8_lossy(&chunk).into_owned();
+        if line.is_empty() {
+            // same face the in-memory walk carried: a blank line is
+            // not a JSON object
+            return Err(LedgerError::Format(count));
+        }
+        let v: Value = serde_json::from_str(&line).map_err(|_| LedgerError::Format(count))?;
         let got = v["prev"].as_str().unwrap_or_default().to_string();
-        if i == 0 {
+        if count == 0 {
             let valid_carry = got.len() == 16 && got.chars().all(|c| c.is_ascii_hexdigit());
             if !got.is_empty() && !valid_carry {
                 return Err(LedgerError::ChainBreak(0));
             }
         } else if got != expected {
-            return Err(LedgerError::ChainBreak(i));
+            return Err(LedgerError::ChainBreak(count));
         }
-        expected = trunc(line);
+        expected = trunc(&line);
+        count += 1;
+        last_body = line;
     }
-    Ok(())
+    Ok((count, if last_body.is_empty() { String::new() } else { trunc(&last_body) }))
 }
 
-/// Verify a single ledger file. Returns the record count and the hash
-/// of the last record body.
-fn check(path: &Path) -> Result<(usize, String), LedgerError> {
-    let data = fs::read(path)?;
-    if data.is_empty() {
-        return Ok((0, String::new()));
+/// Log one ledger access in the adjacent append-only access log
+/// (spec section 7: actor, time, scope). The entry lands before any
+/// verification parse, so a tampered or torn ledger's read still
+/// names its actor — the runs that matter for the audit trail. The
+/// ledger file itself is touched only by the adjacent log.
+pub fn log_access(path: &Path, actor: &str) -> Result<(), LedgerError> {
+    if !path.exists() {
+        // no ledger bytes were read: the absent path answers without
+        // an entry (the same face every other read face answers)
+        return Ok(());
     }
-    if data.last() != Some(&b'\n') {
-        return Err(LedgerError::TornTail);
-    }
-    let text = String::from_utf8_lossy(&data);
-    let lines: Vec<&str> = text.trim_end_matches('\n').split('\n').collect();
-    chain_of(&lines)?;
-    let last = lines[lines.len() - 1];
-    Ok((lines.len(), trunc(last)))
+    let mut log = path.to_path_buf().into_os_string();
+    log.push(".access.log");
+    let entry = json!({
+        "actor": actor,
+        "ts": now_rfc3339(),
+        "scope": canonical_scope(path),
+    });
+    let log_path = PathBuf::from(log);
+    // the evidence face: the access entry never lands through a link
+    // or into the ledger it names (the open carries O_NOFOLLOW and the
+    // fd rides the ledger's own identity check - the round-6 receipt)
+    let mut f = open_access_log(&log_path, path)?;
+    // the re-tighten face rides the fd: a legacy world-readable log
+    // re-tightens on the next access, and no pathname resolution runs
+    // after the identity check (the round-7 receipt)
+    tighten_opened_log(&f)?;
+    // the single-write face: the entry and its newline ride ONE
+    // write_all, so two concurrent logs never interleave a body and a
+    // newline into a joined line the reader would refuse
+    let mut line = serde_json::to_string(&entry).unwrap();
+    line.push('\n');
+    f.write_all(line.as_bytes())?;
+    Ok(())
 }
 
 /// Verify a ledger file. Returns its record count.
@@ -192,12 +470,64 @@ impl DedupWindow {
 }
 
 fn dedup_keys(path: &Path) -> Vec<String> {
-    /// Collect the dedupe keys one segment carries.
-    fn keys_of(text: &str, out: &mut Vec<String>) {
-        for line in text.lines() {
-            if let Ok(v) = serde_json::from_str::<Value>(line) {
-                if let Some(k) = v["dedup"].as_str() {
-                    out.push(k.to_string());
+    /// Collect the dedupe keys one segment carries. The read streams
+    /// line by line: a handed-over segment can ride any size, and the
+    /// keys set stays bounded by the caller's window - the read face
+    /// never costs the file's own size (the round-8 receipt)
+    fn keys_of<R: std::io::BufRead>(mut r: R, out: &mut Vec<String>) {
+        // the streaming key walk carries the same record ceiling the
+        // check, the writer and the reader carry: a segment line past
+        // the ceiling is skipped byte-bounded (the buffer never holds
+        // more than the ceiling), the keys before it ride, and the
+        // lines after it key normally
+        let mut buf: Vec<u8> = Vec::with_capacity(8192);
+        let mut discarding = false;
+        loop {
+            buf.clear();
+            let mut line_done = false;
+            let mut oversized = discarding;
+            while !line_done {
+                let chunk = match r.fill_buf() {
+                    Ok(c) => c,
+                    Err(_) => return,
+                };
+                if chunk.is_empty() {
+                    break;
+                }
+                if let Some(pos) = chunk.iter().position(|&b| b == b'\n') {
+                    if !oversized {
+                        buf.extend_from_slice(&chunk[..pos]);
+                    }
+                    r.consume(pos + 1);
+                    line_done = true;
+                    // the ceiling rides the newline branch too: a line
+                    // whose completed buffer rides past it keys nothing
+                    if buf.len() > MAX_RECORD_BYTES && !oversized {
+                        oversized = true;
+                        buf.clear();
+                    }
+                } else {
+                    if !oversized {
+                        buf.extend_from_slice(chunk);
+                    }
+                    let taken = chunk.len();
+                    r.consume(taken);
+                    if buf.len() > MAX_RECORD_BYTES {
+                        oversized = true;
+                        buf.clear();
+                    }
+                }
+            }
+            if !line_done {
+                // EOF: the tail (keyed or discarded) answered - done
+                return;
+            }
+            discarding = false;
+            if !oversized && !buf.is_empty() {
+                if let Ok(v) = serde_json::from_slice::<Value>(&buf) {
+                    if let Some(k) = v["dedup"].as_str() {
+                        out.push(k.to_string());
+                    }
                 }
             }
         }
@@ -228,13 +558,13 @@ fn dedup_keys(path: &Path) -> Vec<String> {
         numbers.sort();
         for n in numbers {
             let seg = path.with_file_name(format!("{}{}", prefix, n));
-            if let Ok(data) = fs::read(&seg) {
-                keys_of(&String::from_utf8_lossy(&data), &mut keys);
+            if let Ok(f) = fs::File::open(&seg) {
+                keys_of(std::io::BufReader::new(f), &mut keys);
             }
         }
     }
-    if let Ok(data) = fs::read(path) {
-        keys_of(&String::from_utf8_lossy(&data), &mut keys);
+    if let Ok(f) = fs::File::open(path) {
+        keys_of(std::io::BufReader::new(f), &mut keys);
     }
     keys
 }
@@ -311,6 +641,12 @@ impl LedgerWriter {
         obj.entry("schema_version")
             .or_insert_with(|| Value::String(SCHEMA_VERSION.into()));
         let body = serde_json::to_string(&line).map_err(|_| LedgerError::Format(self.count))?;
+        // the write-side record ceiling: the same constant the chain
+        // check carries — an oversized record never lands, so the
+        // reopen face never finds a record the check refuses
+        if body.len() > MAX_RECORD_BYTES {
+            return Err(LedgerError::Format(self.count));
+        }
         let prev_face = trunc(&body);
         // one write call: a concurrent reader (the export follow) never
         // sees a half-written record between the body and the newline
@@ -426,36 +762,58 @@ pub struct LedgerReader {
 impl LedgerReader {
     /// Read the ledger; log actor, time and scope to `<path>.access.log`.
     pub fn open(path: &Path, actor: &str) -> Result<LedgerReader, LedgerError> {
-        let data = fs::read(path)?;
-        if data.last().is_some_and(|b| *b != b'\n') {
-            return Err(LedgerError::TornTail);
-        }
-        let mut records = Vec::new();
-        let text = String::from_utf8_lossy(&data);
-        for (i, line) in text.lines().enumerate() {
+        // the entry lands before the read and parse: a failed read (a
+        // torn, malformed, or absent ledger) still names its actor in
+        // the audit trail - the same face the verify face carries
+        log_access(path, actor)?;
+        // the read streams line by line with the same record ceiling
+        // the chain check carries: a handed-over ledger's oversized
+        // line answers the parse face instead of owning the memory,
+        // and the two read faces can never disagree (the round-11
+        // receipt)
+        let f = fs::File::open(path)?;
+        let mut r = BufReader::new(f);
+        let mut records: Vec<Value> = Vec::new();
+        loop {
+            let mut buf: Vec<u8> = Vec::with_capacity(8192);
+            let mut hit_newline = false;
+            while !hit_newline {
+                let buf_chunk = r.fill_buf()?;
+                if buf_chunk.is_empty() {
+                    break;
+                }
+                if let Some(pos) = buf_chunk.iter().position(|&b| b == b'\n') {
+                    buf.extend_from_slice(&buf_chunk[..pos]);
+                    r.consume(pos + 1);
+                    hit_newline = true;
+                } else {
+                    buf.extend_from_slice(buf_chunk);
+                    let taken = buf_chunk.len();
+                    r.consume(taken);
+                    let idx = records.len();
+                    if buf.len() > MAX_RECORD_BYTES {
+                        return Err(LedgerError::Format(idx));
+                    }
+                }
+            }
+            if !hit_newline {
+                if buf.is_empty() {
+                    break;
+                }
+                return Err(LedgerError::TornTail);
+            }
+            if buf.len() > MAX_RECORD_BYTES {
+                let idx = records.len();
+                return Err(LedgerError::Format(idx));
+            }
+            let line = String::from_utf8_lossy(&buf).into_owned();
             if line.is_empty() {
                 continue;
             }
-            let v: Value = serde_json::from_str(line).map_err(|_| LedgerError::Format(i))?;
+            let v: Value =
+                serde_json::from_str(&line).map_err(|_| LedgerError::Format(records.len()))?;
             records.push(v);
         }
-        let mut log = path.to_path_buf().into_os_string();
-        log.push(".access.log");
-        let entry = json!({
-            "actor": actor,
-            "ts": now_rfc3339(),
-            "scope": path.display().to_string(),
-        });
-        let mut f = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(PathBuf::from(log))?;
-        f.write_all(
-            serde_json::to_string(&entry)
-                .unwrap()
-                .as_bytes(),
-        )?;
-        f.write_all(b"\n")?;
         Ok(LedgerReader { records })
     }
 

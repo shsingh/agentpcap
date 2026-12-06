@@ -5,7 +5,7 @@ description: "Task recipes for agentpcap: install, operate, deploy and review th
 
 | Field | Value |
 |---|---|
-| Count | 19 recipes — Getting started 4, Operate 9, Deploy 3, Review 3 |
+| Count | 20 recipes — Getting started 4, Operate 9, Deploy 3, Review 4 |
 | Release pin | [`2026.01-rc1`](https://github.com/shsingh/agentpcap/releases/tag/2026.01-rc1) — `agentpcap-linux-arm64`, sha256 `ba3bf29076d421dce2428ef858ab48c05622eac36a2980fb1ab8f35a387a2e3c` |
 | Verified | 2026-12-04, Linux host with cgroup v2 |
 | Pending | the cgroup-scoped admission face on bare metal, the launchd placement, the DaemonSet placement ( their receipts sit on [#149](https://github.com/shsingh/agentpcap/issues/149) ) |
@@ -17,6 +17,6 @@ Every recipe carries its own page in the left navigation. The output blocks quot
 | Getting started | [1 — Get the release and check its checksum](recipes-01-download-verify.qmd) · [2 — Verify the release attestations](recipes-02-verify-attestations.qmd) · [3 — First capture in 60 seconds](recipes-03-first-capture.qmd) · [4 — Install the systemd service](recipes-04-systemd-service.qmd) |
 | Operate | [5 — Read the sessions view](recipes-05-report-sessions.qmd) · [6 — Capability drift between two captures](recipes-06-capability-drift.qmd) · [7 — Stream the gate feed](recipes-07-export-gate-stream.qmd) · [8 — Re-run an export through the dedupe face](recipes-08-dedupe-ingest.qmd) · [9 — Capture without payloads](recipes-09-opaque-mode.qmd) · [10 — Scope capture to one cgroup](recipes-10-cgroup-scope.qmd) · [11 — Capture a published MCP server](recipes-11-published-mcp-server.qmd) · [12 — Watch the wire live](recipes-12-watch-the-wire.qmd) · [13 — See the A2A handoff face](recipes-13-a2a-handoff.qmd) |
 | Deploy | [14 — Keep the ledger owner-only](recipes-14-ledger-owner-only.qmd) · [15 — Review commands on a mac](recipes-15-launchd-review.qmd) · [16 — Per-node capture as a DaemonSet](recipes-16-k8s-daemonset.qmd) |
-| Review | [17 — Read the access log](recipes-17-access-log.qmd) · [18 — Triage an unidentified flow](recipes-18-unidentified-triage.qmd) · [19 — Run the weekly drift review](recipes-19-weekly-drift-loop.qmd) |
+| Review | [17 — Read the access log](recipes-17-access-log.qmd) · [18 — Triage an unidentified flow](recipes-18-unidentified-triage.qmd) · [19 — Run the weekly drift review](recipes-19-weekly-drift-loop.qmd) · [20 — Ask whether the ledger still chains](recipes-20-verify-ledger.qmd) |
 
 The receipts this suite rides: the [measured budgets](index.html#measured-budgets) and the [section 13 hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks) they measure. The [`2026.01-rc1` gate report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md) carries the gate face. The walkthrough receipts sit on [#149](https://github.com/shsingh/agentpcap/issues/149).

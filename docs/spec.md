@@ -160,13 +160,15 @@ The ledger is a per-host (and per-node) append-only file of event records in JSO
 
 - Default retention SHOULD be unlimited with explicit rotation; any retention cap MUST be an explicit operator setting.
 
+- A record's serialized line never rides more than 16 MiB: the writer refuses an oversized record at append, and the chain check answers the same face on a file carried past it — the write face and the check face share the constant.
+
 ## 8. Modes
 
 Attributed mode is the default. The TLS-boundary collector (C002) captures plaintext at the host's own TLS libraries through uprobes, in the demonstrated manner of Pixie and AgentSight, so the record carries the method, the arguments, and the result without extra operator work. Attributed capture MUST NOT require TLS termination of any session or a change to any path. Opaque mode (metadata-only: transport features, headers visible before encryption, DNS and SNI evidence) remains available and MAY be selected per host. The mode that produced each event MUST be recorded in the event's `mode` field. A build MUST document its own capability requirements.
 
 ## 9. Operator CLI
 
-Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
+Six subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 
 | Subcommand | Contract |
 |---|---|
@@ -175,6 +177,7 @@ Five subcommands; exit code 0 on success, 2 on misuse, 1 on capture error.
 | `agentpcap report` | Renders the sessions view from the ledger: per peer and per server; tools discovered, capability fingerprints, invocation counts, transport, mode. Output is JSON Lines. |
 | `agentpcap diff` | Compares two report sets and emits capability drift events: new tools, changed tool descriptions, removed tools, re-scoped servers. |
 | `agentpcap export` | Streams ledger events to stdout as JSON Lines for the policy gate or estate collection; a ledger segment or live follow. |
+| `agentpcap verify` | Integrity face: re-walks the ledger's hash chain (Section 7) and prints the record count; exits 1 with the failure face on a tampered, broken, or torn ledger; exits 2 on misuse (only `--ledger <path>` answers). The face checks the links inside the supplied file — edits to the final record or removed trailing records ride outside it, and a stronger claim rides the operator's retained count or hash. The run writes nothing to the ledger and logs its read in the adjacent access log (Section 7). |
 
 The CLI writes to the ledger only through the ledger writer (Section 7).
 
