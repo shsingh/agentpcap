@@ -81,7 +81,12 @@ def server(port, marker, http=False, sse=False):
             # status-line prefix, the body stays the JSON-RPC result
             # the reply rides chunked transfer: the size lines split
             # the JSON, the boundary's decode face concatenates
-            body = b'{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","'
+            # the SPLIT rides a valid JSON boundary: chunk one ends at
+            # the comma BEFORE the next key — its opening quote rides
+            # chunk two, never both (a quote on each side mints
+            # `",""text"` and the joined body never parses; the #161
+            # family). The size lines recompute at runtime.
+            body = b'{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text",'
             tail = ('"text":"tls-' + marker + '"}]}}').encode()
             tls.sendall(
                 b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"

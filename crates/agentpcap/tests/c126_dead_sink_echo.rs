@@ -1,12 +1,19 @@
 // C126 — the dead-sink echo face (issue #88's cost face; the
-// doubled-sample face rides the C116b row): a frame written into a
-// sink that /dev/nulls it and DIES inside the pop window rides TWO
-// candidate writes — the writer's pipe write, and the sink's echo
-// write to its /dev/null fd after the fd resolve failed. The
-// unresolved loss rows key the CONTENT hash inside a one-second
-// observation bucket, so the echo copy keys the face the writer's
-// first copy keyed and the ledger's Duplicate face absorbs it: one
-// record per logical frame, never a real-call disappearance past it.
+// doubled-sample face rides the C116b row): the dying WRITER re-writes
+// its own frame and dies inside the pop window, so the tap rides TWO
+// observations of one write body — the writer's park copy and its echo
+// copy, both carrying the writer's own pid, both fd-unresolved at pop
+// (the fixture's fd never resolves: the writer's own fd table names
+// nothing there). The reassembler's park face absorbs the
+// dying-writer echo copy against the NARROW face (issue #161, the #169
+// reviewer round): the copy carries fd-unresolved-at-pop, and a
+// pending exists with the SAME writer pid, the SAME transport class,
+// the SAME body hash and the SAME one-second observation bucket — a
+// distinct client's unresolved copy answers a different pid and rides
+// its own row. The absorbed copy parks no second record; the pending
+// row's evidence carries `echo-copy-absorbed` so the ledger keeps the
+// second observation's receipt — capture loss degrades the ledger, it
+// never silently narrows.
 // Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
 
 fn bin() -> &'static str {
@@ -26,32 +33,38 @@ fn c126_the_dead_sink_echo_never_lands_a_second_row() {
         .spawn()
         .expect("the tap spawns");
 
-    // a tools/call frame with NO response: the write-side copy parks
-    // with the writer's own pid; the sink's echo copy (its /dev/null
-    // fd, dead at the pop) keys the face the writer's first copy
-    // keyed and the ledger absorbs it. The frame carries THIS RUN's
-    // marker: the count face never satisfies on unrelated traffic.
+    // the frame carries THIS RUN's marker: the count face never
+    // satisfies on unrelated traffic. The writer re-writes its OWN
+    // frame twice onto a closed fd (9): every syscall attempt rides
+    // the write tracepoint, and the pop's fd resolve fails for both
+    // copies — the dying-writer pair the narrow absorb face ties by
+    // pid, transport, body hash and second.
     let marker = format!("c126-marker-{}", std::process::id());
     let frame = format!(
         r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"read","arguments":{{"path":"{marker}"}}}}}}"#
     );
-    let mut sink = std::process::Command::new("sh")
+    let writer_body = r#"
+import os, sys
+frame = sys.argv[1].encode()
+for _ in range(2):
+    try:
+        os.write(9, frame)          # a closed fd: the write refuses,
+    except OSError:
+        pass                        #   the tap's pop resolves it honestly
+"#;
+    // the calibration rides outside the capture face (the same face
+    // the m002 harness rides): the writes land after the probe attaches
+    std::thread::sleep(std::time::Duration::from_millis(1300));
+    let mut writer = std::process::Command::new("python3")
         .arg("-c")
-        .arg("cat >/dev/null")
-        .stdin(std::process::Stdio::piped())
+        .arg(writer_body)
+        .arg(&frame)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .expect("the sink spawns");
-    use std::io::Write;
-    // the calibration rides outside the capture face (the same face
-    // the m002 harness rides): the write lands after the probe attaches
-    std::thread::sleep(std::time::Duration::from_millis(1300));
-    let stdin = sink.stdin.as_mut().expect("the sink stdin opens");
-    stdin.write_all(frame.as_bytes()).unwrap();
-    stdin.write_all(b"\n").unwrap();
-    drop(sink.stdin.take());
-    sink.wait().unwrap();
+        .expect("the dying writer spawns");
+    let status_writer = writer.wait().expect("the dying writer runs");
+    assert!(status_writer.success(), "the dying writer rides exit 0");
 
     let status = tap.wait().expect("the tap runs to completion");
     assert!(status.success(), "the tap face rides exit 0");
@@ -102,5 +115,12 @@ fn c126_the_dead_sink_echo_never_lands_a_second_row() {
             .map(|e| e.iter().any(|v| v.as_str() == Some("no-response")))
             .unwrap_or(false),
         "the parked request keeps its no-response face (capture loss degrades, never drops)"
+    );
+    assert!(
+        calls[0]["evidence"]
+            .as_array()
+            .map(|e| e.iter().any(|v| v.as_str() == Some("echo-copy-absorbed")))
+            .unwrap_or(false),
+        "the absorbed face rides the pending row's evidence (the absorb never narrows silently)"
     );
 }
