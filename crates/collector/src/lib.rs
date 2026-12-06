@@ -72,8 +72,12 @@ pub struct PipeSample {
     pub chan_inode: u64,
     /// The fd's super-block s_magic (pipefs rides 0x50495045; ADR-0011).
     pub fs_magic: u32,
-    /// Alignment pad: the wire const-locks 304 on both sides.
-    pub _pad: u32,
+    /// The syscall's own size face (the #156 round): the length the
+    /// syscall returned or requested, uncapped — the captured bytes in
+    /// `len` are a bounded prefix of it. The QUIC relabel checks its
+    /// header bounds against this face, never the capture. Rides the
+    /// old alignment pad's slot: the wire const-locks 304 on both sides.
+    pub orig_len: u32,
 }
 
 
@@ -412,6 +416,14 @@ fn five_tuple_by_inode(pid: u32, inode: u64) -> Option<SocketPeer> {
             let local = endpoint(cols[1])?;
             let remote = endpoint(cols[2])?;
             if remote == "0.0.0.0:0" || remote == "[::]:0" {
+                // the listener face (ADR-0005): a wildcard remote names
+                // no connection, so the PEER face skips. The QUIC flow
+                // row (the spec section 5 SHOULD face) rides through
+                // this path at the drain keyed on the payload's own
+                // long-header face — treating an unconnected socket as
+                // a resolved peer broke UDP request/reply pairing (the
+                // #156 round): the request's and the reply's endpoint
+                // faces cannot match, and the reply orphaned
                 continue;
             }
             let mut pair = [local.clone(), remote.clone()];
@@ -482,6 +494,211 @@ fn endpoint(hex: &str) -> Option<String> {
 pub const TRANSPORT_PIPE: &str = "stdio-pipe";
 pub const TRANSPORT_TCP: &str = "tcp";
 pub const TRANSPORT_UDP: &str = "udp";
+
+/// The versioned QUIC face for rows whose socket family the resolver
+/// could not prove: version negotiation rides no fixed bit and no dcid
+/// length face, so on an unknown-family face (AF_UNIX and raw sockets
+/// resolve nothing; the #156 round) the version-zero arm alone can
+/// never relabel a row — only the versioned long headers (v1, v2,
+/// drafts, with the fixed bit and the dcid bound) may. The resolved
+/// `udp` face keeps `classify_udp_quic` with its RFC 8999 vneg arm.
+pub fn classify_udp_quic_versioned(
+    payload: &[u8],
+    orig_len: usize,
+) -> Option<&'static str> {
+    if payload.len() < 9 || (payload[0] & 0x80) == 0 {
+        return None;
+    }
+    let ver = u32::from_be_bytes([payload[1], payload[2], payload[3], payload[4]]);
+    // the harden face (the #156 round): the versioned arms carry the
+    // fixed bit and the dcid bound themselves — the kernel candidate()
+    // gate keeps these paths closed today, but the classifiers are the
+    // tap's last line and must not depend on an earlier filter's face
+    let fixed = (payload[0] & 0x40) != 0;
+    let dcid_ok = (payload[5] & 0x3f) <= 20;
+    match ver {
+        0x0000_0001
+            if fixed
+                && dcid_ok
+                && long_header_self_consistent(payload, ver, orig_len) =>
+        {
+            Some("quic-v1")
+        }
+        0x0000_0002
+            if fixed
+                && dcid_ok
+                && long_header_self_consistent(payload, ver, orig_len) =>
+        {
+            Some("quic-v2")
+        }
+        v if (v & 0xff00_0000) == 0xff00_0000
+            && fixed
+            && dcid_ok
+            && long_header_self_consistent(payload, ver, orig_len) =>
+        {
+            Some("quic-draft")
+        }
+        _ => None,
+    }
+}
+
+/// The RFC 9000 section 4 walk: the long header's own bounds — the dcid
+/// and scid length bytes, the Initial's token varint, and the length
+/// varint must cover the captured bytes exactly, or the face is not the
+/// header it claims. A tapped writer controls every prefix byte, so a
+/// five-byte shape check only stops accidental faces; the walk makes a
+/// forged prefix cost a fully self-consistent header — which is a
+/// process speaking QUIC, the spec section 5 opaque face.
+fn long_header_self_consistent(p: &[u8], version: u32, orig_len: usize) -> bool {
+    let _ = version;
+    let mut i = 5usize; // the header form byte plus the version word
+    if i >= p.len() || orig_len < p.len() {
+        return false;
+    }
+    // the retry family rides no length field and no flow relabel
+    if (p[0] & 0x30) == 0x30 {
+        return false;
+    }
+    let dcid_len = (p[i] & 0x3f) as usize;
+    i += 1 + dcid_len;
+    if i >= p.len() {
+        return false;
+    }
+    let scid_len = (p[i] & 0x3f) as usize;
+    i += 1 + scid_len;
+    if i >= p.len() {
+        return false;
+    }
+    // the token face rides the Initial family alone (0x30 bits clear)
+    if (p[0] & 0x30) == 0x00 {
+        let (tok_len, used) = match varint_at(p, i) {
+            Some(v) => v,
+            None => return false,
+        };
+        i += used;
+        if i.saturating_add(tok_len) >= p.len() {
+            return false;
+        }
+        i += tok_len;
+    }
+    let (len, used2) = match varint_at(p, i) {
+        Some(v) => v,
+        None => return false,
+    };
+    i += used2;
+    // the length covers the packet number and the protected payload;
+    // the bounds face rides the ORIGINAL datagram length — the capture
+    // is a bounded prefix of it, and coalescing can ride more packets
+    // behind this one (the #156 round). When the capture equals the
+    // datagram's own size there is no behind: the walk pins the end
+    // EXACTLY, so a forged five-byte prefix plus a plaintext body never
+    // rides the relabel — the writer would have to build a fully
+    // self-consistent header, which is speaking QUIC
+    match i.checked_add(len) {
+        Some(end) if orig_len == p.len() => end == p.len(),
+        Some(end) => end <= orig_len,
+        None => false,
+    }
+}
+
+fn varint_at(p: &[u8], i: usize) -> Option<(usize, usize)> {
+    if i >= p.len() {
+        return None;
+    }
+    let b = p[i];
+    match b >> 6 {
+        0 => Some(((b & 0x3f) as usize, 1)),
+        1 => {
+            if i + 2 <= p.len() {
+                Some(((((b & 0x3f) as usize) << 8) + (p[i + 1] as usize), 2))
+            } else {
+                None
+            }
+        }
+        2 => {
+            if i + 4 <= p.len() {
+                let v = (((b & 0x3f) as u64) << 24)
+                    + ((p[i + 1] as u64) << 16)
+                    + ((p[i + 2] as u64) << 8)
+                    + (p[i + 3] as u64);
+                Some((v as usize, 4))
+            } else {
+                None
+            }
+        }
+        _ => {
+            if i + 8 <= p.len() {
+                let mut v: u64 = (b & 0x3f) as u64;
+                for k in 1..8 {
+                    v = (v << 8) + (p[i + k] as u64);
+                }
+                Some((v as usize, 8))
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// The QUIC face (spec section 5's SHOULD): a UDP payload carrying a
+/// QUIC long header is a QUIC datagram — the version face names the
+/// family, and the tap rebuilds the row opaque. The face is symmetric
+/// with the kernel admission: the form bit AND the fixed bit both set,
+/// and for the versioned long headers (v1, v2, drafts) the connection
+/// id's own length byte at offset 5 must stay inside the QUIC bound
+/// (twenty bytes, RFC 8999) — a plaintext face shaped like a version
+/// word then answers None, and MCP content riding `0xc0 00 00 01 {` can
+/// never hide behind a five-byte prefix. Version negotiation carries no
+/// dcid length byte and rides the version-zero face. The short header
+/// rides no version word and stays un-admitted.
+pub fn classify_udp_quic(payload: &[u8], orig_len: usize) -> Option<&'static str> {
+    if payload.len() < 9 || (payload[0] & 0x80) == 0 {
+        return None;
+    }
+    let ver = u32::from_be_bytes([payload[1], payload[2], payload[3], payload[4]]);
+    // the dcid-length byte: the low six bits, twenty max
+    let dcid_ok = (payload[5] & 0x3f) <= 20;
+    // the fixed-bit face: the versioned long headers (v1, v2, drafts)
+    // carry the fixed bit; version negotiation may clear it (RFC 8999:
+    // the VN response hides the negotiated family) — the kernel
+    // admission keeps the form-bit face for cleared-bit VN datagrams,
+    // but the RELABEL of a row stays on the fixed bit: the writer
+    // controls every prefix byte, and `\x80 00 00 00 00 + json` on a
+    // resolved udp socket would otherwise drop its content into an
+    // opaque row (the #156 round)
+    let fixed = (payload[0] & 0x40) != 0;
+    match ver {
+        0x0000_0001 => {
+            if fixed && dcid_ok && long_header_self_consistent(payload, ver, orig_len) {
+                Some("quic-v1")
+            } else {
+                None
+            }
+        }
+        0x0000_0002 => {
+            if fixed && dcid_ok && long_header_self_consistent(payload, ver, orig_len) {
+                Some("quic-v2")
+            } else {
+                None
+            }
+        }
+        // version negotiation rides no relabel at all: a VN datagram is
+        // a connection-negotiation control face, not a flow — the flow
+        // row lands from the Initial and Handshake faces. Relabeling
+        // it carried the one arm a tapped writer could pass with five
+        // bytes plus its plaintext body (the #156 round)
+        v if (v & 0xff00_0000) == 0xff00_0000 && fixed => {
+            if dcid_ok && long_header_self_consistent(payload, ver, orig_len) {
+                Some("quic-draft")
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+
 
 /// The TLS face (ADR-0006): an fd-less sample's peer resolves through
 /// the writer's /proc fd scan - the first connected socket the writer
@@ -639,5 +856,180 @@ pub fn classify_pipe_sample(pid: u32, ppid: u32, comm: &str, first_bytes: &[u8])
         Some("initialize") | Some("tools/list") | Some("tools/call") => Decision::Mcp,
         Some(m) if m.starts_with("notifications/") => Decision::Mcp,
         _ => Decision::AgentUnidentified,
+    }
+}
+
+#[cfg(test)]
+mod quic_tests {
+    use super::{classify_udp_quic, classify_udp_quic_versioned};
+
+    /// A fully self-consistent long header: the dcid, the scid, the
+    /// Initial's token varint, and the length varint all cover the
+    /// bytes exactly — the shape the relabel walk demands of a real
+    /// datagram.
+    fn shaped_long_header(
+        b0: u8,
+        version: u32,
+        dcid: usize,
+        scid: usize,
+        token: usize,
+        protected: usize,
+    ) -> Vec<u8> {
+        assert!(dcid <= 20 && scid <= 20 && token <= 63 && protected <= 63);
+        let mut p = vec![b0];
+        p.extend_from_slice(&version.to_be_bytes());
+        p.push(dcid as u8);
+        p.extend(std::iter::repeat_n(0xaau8, dcid));
+        p.push(scid as u8);
+        p.extend(std::iter::repeat_n(0xbbu8, scid));
+        if b0 & 0x30 == 0x00 {
+            // the Initial family carries the token face
+            p.push(token as u8);
+            p.extend(std::iter::repeat_n(0xccu8, token));
+        }
+        p.push(protected as u8); // the length varint: covers exactly the tail
+        p.extend(std::iter::repeat_n(0x00u8, protected));
+        p
+    }
+
+    #[test]
+    fn quic_v1_long_header_answers() {
+        let p = shaped_long_header(0b1100_0000, 1, 8, 0, 0, 2);
+        assert_eq!(classify_udp_quic(&p, p.len()), Some("quic-v1"));
+        assert_eq!(classify_udp_quic_versioned(&p, p.len()), Some("quic-v1"));
+    }
+
+    #[test]
+    fn quic_version_negotiation_rides_no_relabel() {
+        // the final round: a VN datagram is a connection-negotiation
+        // control face, not a flow — the version-zero arm is gone from
+        // the relabel faces, and the VN rides the plain-udp content
+        // faces. The flow row lands from the Initial and Handshake
+        // faces.
+        let mut p = vec![0b1110_0001];
+        p.extend_from_slice(&[0; 4]);
+        p.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
+        let mut cleared = vec![0b1000_0001];
+        cleared.extend_from_slice(&[0; 4]);
+        cleared.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic(&cleared, cleared.len()), None);
+    }
+
+    #[test]
+    fn quic_draft_answers() {
+        let p = shaped_long_header(0b1101_0000, 0xff00_001d, 8, 0, 0, 2);
+        assert_eq!(classify_udp_quic(&p, p.len()), Some("quic-draft"));
+    }
+
+    #[test]
+    fn forged_json_prefix_refuses_the_length_face() {
+        // the reviewer's face: a real-shaped v1 prefix (dcid_len 8,
+        // inside every static bound) followed by a plaintext MCP body —
+        // the scid walk lands on the json's own opening bytes and the
+        // length face never covers the datagram's end
+        let mut p = vec![0xc0, 0x00, 0x00, 0x01, 0x08];
+        p.extend_from_slice(b"\"jsonrpc\":\"2.0\",\"method\":\"tools/call\"}");
+        assert_eq!(classify_udp_quic_versioned(&p, p.len()), None);
+        let mut p2 = vec![0b1100_0000, 0x00, 0x00, 0x00, 0x01, 0x08];
+        p2.extend_from_slice(b"{\"jsonrpc\":\"2.0\"}");
+        assert_eq!(classify_udp_quic(&p2, p2.len()), None);
+    }
+
+    #[test]
+    fn real_shaped_initial_rides_the_walk() {
+        // a fully self-consistent Initial-shaped header: b0=0xc3, v1,
+        // dcid_len 8 with 8 dcid bytes, scid_len 0, token_len 0, then a
+        // length varint covering the remainder exactly
+        let mut p = vec![0xc3, 0x00, 0x00, 0x00, 0x01, 0x08];
+        p.extend_from_slice(&[0xaa; 8]); // dcid
+        p.push(0x00); // scid_len
+        p.push(0x00); // token length = 0
+        // the length varint covers the packet number and the protected
+        // payload exactly: two bytes ride after it, and 2 is what it
+        // carries
+        p.push(0x02); // the length varint: 2
+        p.extend_from_slice(&[0x00, 0x00]); // the packet number and the protected face
+        assert_eq!(classify_udp_quic(&p, p.len()), Some("quic-v1"));
+        assert_eq!(classify_udp_quic_versioned(&p, p.len()), Some("quic-v1"));
+    }
+
+    #[test]
+    fn versioned_face_refuses_the_unknown_family_vneg_arm() {
+        // the #156 round: an unresolved row's family is unknown — the
+        // version-zero arm alone never relabels it; the versioned
+        // long-header faces still ride
+        let mut vneg = vec![0b1000_0001];
+        vneg.extend_from_slice(&[0; 4]);
+        vneg.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic_versioned(&vneg, vneg.len()), None);
+
+        let v1 = shaped_long_header(0b1100_0000, 1, 8, 0, 0, 2);
+        assert_eq!(classify_udp_quic_versioned(&v1, v1.len()), Some("quic-v1"));
+    }
+
+    #[test]
+    fn quic_vneg_rides_no_relabel_on_either_fixed_face() {
+        // the supersession chain: the kernel admission face admits a
+        // VN datagram (the form bit, or the form+fixed face), but the
+        // relabel is GONE for version zero — a VN datagram is a
+        // negotiation control, not a flow, and it carried the one arm
+        // a tapped writer could pass with five bytes plus its
+        // plaintext body (the #156 round)
+        let mut set = vec![0b1110_0001];
+        set.extend_from_slice(&[0; 4]);
+        set.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic(&set, set.len()), None);
+        let mut cleared = vec![0b1000_0001];
+        cleared.extend_from_slice(&[0; 4]);
+        cleared.extend_from_slice(&[0x22; 9]);
+        assert_eq!(classify_udp_quic(&cleared, cleared.len()), None);
+    }
+
+
+    #[test]
+    fn quic_v2_answers() {
+        let p = shaped_long_header(0b1110_0000, 2, 8, 0, 0, 2);
+        assert_eq!(classify_udp_quic(&p, p.len()), Some("quic-v2"));
+    }
+
+    #[test]
+    fn plaintext_prefix_refuses_on_the_fixed_bit() {
+        // the MCP-hiding face: `0x80 00 00 01` carries the form bit
+        // alone — the fixed bit is missing, the face answers None, and
+        // the JSON body keeps its MCP classification
+        let mut p = vec![0x80, 0x00, 0x00, 0x01];
+        p.extend_from_slice(b"{\"jsonrpc\":\"2.0\"}");
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
+    }
+
+    #[test]
+    fn plaintext_prefix_refuses_on_the_dcid_face() {
+        // `0xc0 00 00 01` rides the form+fixed bits, but the dcid
+        // length byte the JSON face supplies answers too long
+        let mut p = vec![0xc0, 0x00, 0x00, 0x01, 0x7b];
+        p.extend_from_slice(b"\"jsonrpc\":\"2.0\"}");
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
+    }
+
+    #[test]
+    fn short_header_stays_udp() {
+        let mut p = vec![0b0100_0000];
+        p.extend_from_slice(&0x0000_0001u32.to_be_bytes());
+        p.extend_from_slice(&[0x44; 9]);
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
+    }
+
+    #[test]
+    fn non_quic_payload_stays_udp() {
+        let p = b"c121-plain-datagram".to_vec();
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
+    }
+
+    #[test]
+    fn truncated_payload_stays_udp() {
+        let mut p = vec![0b1100_0000];
+        p.extend_from_slice(&0x0000_0001u32.to_be_bytes());
+        assert_eq!(classify_udp_quic(&p, p.len()), None);
     }
 }

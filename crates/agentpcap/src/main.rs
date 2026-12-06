@@ -1159,9 +1159,6 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                     }
                 }
             }
-            if classify_pipe_sample(s.pid, s.ppid, "", payload_bytes) == Decision::Other {
-                continue;
-            }
             // The channel face, per class. The pipe class: the write's
             // fd must name a pipe; the pipe inode is the channel's pair
             // key, so both ends of one channel share the peer and
@@ -1176,7 +1173,7 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
             // and the five-tuple resolves through /proc/net (ADR-0005).
             // the transport face rides the resolver: a UDP connection
             // is udp, a TCP one tcp — the tap never guesses the class
-            let (transport, resolved): (&'static str, Option<ResolvedPeer>) =
+            let (mut transport, resolved): (&'static str, Option<ResolvedPeer>) =
                 if class == "pipe" {
                     // the hoisted face: the channel resolved before the
                     // parse; the failed face rides unresolved
@@ -1204,6 +1201,44 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                         None => ("socket-unresolved", None),
                     }
                 };
+            // the QUIC face (spec section 5's SHOULD): a UDP payload
+            // riding a QUIC long header answers the version face, the
+            // transport carries `quic`, and the row rebuilds opaque —
+            // QUIC encrypts everything, so the flow record carries
+            // transport features only, never the encrypted body
+            let mut quic_flow = false;
+            let mut quic_face: Option<&'static str> = None;
+            // the QUIC face rides the payload's own long-header face,
+            // keyed on the socket CLASS and the transport the resolver
+            // answered — never on the first bytes alone: a TCP row's
+            // known transport face must not be overwritten, or a
+            // payload shaped `0xc0 00 00 01 {` would hide MCP content
+            // behind an opaque row (the #156 round). A QUIC server
+            // rides sendto/recvfrom with no connected peer, so the
+            // resolver's wildcard-remote skip (ADR-0005) — the
+            // socket-unresolved face — must not hide the flow either
+            if class == "socket" {
+                // the relabel face rides the resolver's proof: a
+                // resolved `udp` row carries the RFC 8999 vneg arm with
+                // it; an unresolved row's family is unknown (AF_UNIX
+                // and raw sockets land there too), so only the
+                // versioned long-header face — the fixed bit and the
+                // dcid bound — may relabel it, and the version-zero arm
+                // alone never does
+                let orig_len = s.orig_len as usize;
+                let face = if transport == agentpcap_collector::TRANSPORT_UDP {
+                    agentpcap_collector::classify_udp_quic(payload_bytes, orig_len)
+                } else if transport == "socket-unresolved" {
+                    agentpcap_collector::classify_udp_quic_versioned(payload_bytes, orig_len)
+                } else {
+                    None
+                };
+                if let Some(face) = face {
+                    transport = "quic";
+                    quic_flow = true;
+                    quic_face = Some(face);
+                }
+            }
             let died_unresolved = resolved.is_none();
             let resolved_face = resolved.clone();
             let resolved = resolved
@@ -1258,8 +1293,30 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                     wire
                 }
             };
-            let lossy = String::from_utf8_lossy(payload_bytes).to_string();
-            let mut evidence = vec![class.to_string()];
+            let lossy = if quic_flow {
+                // the opaque flow face: QUIC encrypts the body, the
+                // record carries transport features only
+                String::new()
+            } else {
+                String::from_utf8_lossy(payload_bytes).to_string()
+            };
+            let mut evidence = if quic_flow {
+                vec![
+                    format!("quic-face:{}", quic_face.unwrap_or("quic-flow")),
+                    "opaque-flow".to_string(),
+                ]
+            } else {
+                vec![class.to_string()]
+            };
+            // the ciphertext never rides the agent classifier: a QUIC
+            // flow's encrypted body is Other by definition — the skip
+            // face costs nothing and the flow row still records
+            if !quic_flow
+                && classify_pipe_sample(s.pid, s.ppid, "", payload_bytes)
+                    == Decision::Other
+            {
+                continue;
+            }
             if wire_stamped {
                 evidence.push("wire-fd-stamp".into());
             }
@@ -1508,7 +1565,15 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                             process,
                             pid: machine_pid,
                             transport: transport.to_string(),
-                            mode: mode.clone(),
+                            // the QUIC flow row rides opaque regardless
+                            // of the run's capture mode: the spec section
+                            // 5 SHOULD face carries transport features
+                            // only, so the row's mode names it
+                            mode: if quic_flow {
+                                Mode::Opaque
+                            } else {
+                                mode.clone()
+                            },
                             verdict: Verdict::AgentUnidentified,
                             event: "unidentified".into(),
                             method: None,
