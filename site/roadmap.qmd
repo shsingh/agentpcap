@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-description: "The agentpcap release gates as shipped issues: alpha1, alpha2 and the rc1 evaluation gate shipped; the 2026.01 availability gate is next."
+description: "The agentpcap release gates as shipped issues: alpha1, alpha2, the rc1 evaluation gate and the 2026.01 general-availability gate shipped."
 ---
 
 The build-out runs in four gates. One gate = one named milestone: it ships
@@ -10,29 +10,35 @@ The live board carries the same set of cards:
 
 ## Current phase
 
-`2026.01-rc1` gate evidence is complete. The six-measurement set ran on
-the build VM: M001 recall `1.0` on the seeded fleet, M002 overhead
-under the 3% figure at `2.164%` CPU / `−0.23%` wall, M003's matrix
-answering four covered transports with zero gaps, M004 fidelity
-kind-for-kind, M005 precision `1.0`, M006 handoff at `≈0.02–0.04 s`
-against the 2-second budget ([the gate
-report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01-rc1.md),
-[the review-bot sweep](https://github.com/shsingh/agentpcap/pull/112)).
-The legacy-SSE gap closed on [PR
-#114](https://github.com/shsingh/agentpcap/pull/114) (the TLS
-park/collect pair face). The deep-kernel lanes closed with receipts:
-[#76](https://github.com/shsingh/agentpcap/issues/76) through [PR
-#124](https://github.com/shsingh/agentpcap/pull/124), [#55](https://github.com/shsingh/agentpcap/issues/55)
-through [PR #126](https://github.com/shsingh/agentpcap/pull/126), and
-the ring wake face through [PR
-#128](https://github.com/shsingh/agentpcap/pull/128)
-([#127](https://github.com/shsingh/agentpcap/issues/127)). The gate PR
-carried the release notes. `2026.01-rc1` shipped on 2026-12-01: the
-signed tag pinned the gate PR's merge commit, both Linux release assets
-published, and the SLSA Build Level 2 attestations verify per artifact
-([the attestation
-log](https://github.com/shsingh/agentpcap/attestations)). The
-general-availability gate (`2026.01`) is next.
+The `2026.01` general-availability gate shipped.
+The six-measurement set re-ran on the build VM at the GA head.
+M001 recall `1.0` on the seeded fleet.
+M002 overhead sits under the 3% figure: `2.391%` CPU / `−0.31%` wall.
+M003's matrix answers four covered transports with zero gaps.
+The QUIC opaque-flow face rode [PR #164](https://github.com/shsingh/agentpcap/pull/164).
+M004 fidelity answers kind-for-kind.
+M005 precision `1.0`.
+M006 handoff reads `≈0.02–0.04 s` against the 2-second budget.
+[The gate
+report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01.md)
+carries the receipts.
+The GA lane closed.
+[PR #169](https://github.com/shsingh/agentpcap/pull/169) walks the c113,
+c126 and c131 faces green ×3 each.
+[PR #170](https://github.com/shsingh/agentpcap/pull/170) ships the
+placement receipts: the DaemonSet smoke, the image exec-bit fix, the
+probe map-load caveat.
+`2026.01-rc1` shipped on 2026-12-01.
+The `2026.01` signed tag re-cuts at this milestone's merged head.
+Both lanes' fixes then ride the shipped binary.
+Both assets publish with their SLSA Build Level 2 attestations.
+The named riders stay on their issues.
+- The darwin/launchd build gate and the `--cgroup` bare-metal face ride
+  [#157](https://github.com/shsingh/agentpcap/issues/157).
+- The server-socket-mapping family rides
+  [#161](https://github.com/shsingh/agentpcap/issues/161).
+- #171 carries the c134 face.
+The next release train is `2026.02`.
 
 ## Release gates
 
@@ -91,6 +97,27 @@ below with the build-VM runs.
 | [#29](https://github.com/shsingh/agentpcap/issues/29) | perf(eval): M005 unidentified-flow triage precision | eval,performance |
 | [#30](https://github.com/shsingh/agentpcap/issues/30) | perf(eval): M006 gate handoff latency against the 2-second budget | eval,performance |
 | [#32](https://github.com/shsingh/agentpcap/issues/32) | release: 2026.01-rc1 gate | release-gate |
+
+## 2026.01 — General availability
+
+Shipped from the six-measurement re-run at the GA head.
+Evidence: [the
+2026.01 gate
+report](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01.md)
+carries the receipts.
+The QUIC SHOULD face rides [PR
+#164](https://github.com/shsingh/agentpcap/pull/164).
+The scope-bind hardening rides [PRs #163 and
+#165](https://github.com/shsingh/agentpcap/pull/165).
+The placement face rides [PR #170](https://github.com/shsingh/agentpcap/pull/170).
+
+| Issue | Title | Labels |
+|---|---|---|
+| [#158](https://github.com/shsingh/agentpcap/issues/158) | release: 2026.01 GA gate | release-gate |
+| [#161](https://github.com/shsingh/agentpcap/issues/161) | the probe cell faces on the tap lane (c113/c126/c131) | tap,kernel-integration |
+| [#169](https://github.com/shsingh/agentpcap/pull/169) | fix(tap): the three probe-lane faces close with walked receipts | tap,release-gate |
+| [#170](https://github.com/shsingh/agentpcap/pull/170) | fix(deploy): the image exec bit and the DaemonSet smoke receipts | deploy,release-gate |
+| [#171](https://github.com/shsingh/agentpcap/issues/171) | c134 rides the server-socket-mapping family | tap,kernel-integration |
 
 ## The measurement set
 

@@ -13,12 +13,15 @@ path.
 
 ## Status
 
-The `2026.01-rc1` evaluation gate ships: all six measurements ran
-against the published figures — M001 recall `1.0`, M002 overhead
-`2.164%` CPU against the 3% figure, M003's matrix answering four
-covered transports with zero gaps, M006 handoff at `≈0.02–0.04 s`
-against the 2-second budget (the
-[gate report](releases/2026.01-rc1.md)). Early development,
+The `2026.01` general-availability gate ships.
+All six measurements ran against the published figures.
+M001 recall `1.0`. M002 overhead `2.391%` CPU sits against the 3%
+figure. M003's matrix answers four covered transports with zero gaps.
+The QUIC opaque-flow face rides
+[PR #164](https://github.com/shsingh/agentpcap/pull/164).
+M006 handoff reads `≈0.02–0.04 s` against the 2-second budget.
+[The gate report](releases/2026.01.md) carries the receipts.
+Early development,
 specification-first. The specification
 ([`docs/spec.md`](docs/spec.md)) is in force and renders in CI. The
 reference implementation builds to it in Rust (eBPF via
@@ -29,18 +32,19 @@ reference implementation builds to it in Rust (eBPF via
 The six [§13 evaluation hooks](docs/spec.md#13-evaluation-hooks)
 measurements post as the budgets [ADR-0002](docs/adr/0002-release-gates.md)
 binds. Every number links its receipt from the
-[`2026.01-rc1` gate](releases/2026.01-rc1.md).
+[`2026.01` gate](releases/2026.01.md).
 
 | Measurement | Budget | Observed | Receipt |
 |---|---|---|---|
 | M001 shadow-discovery recall | recall `1.0` | `1.0` — known 3/3, shadow 2/2; the header baseline answers `0` | [PR #110](https://github.com/shsingh/agentpcap/pull/110) merged `8fa8f71`, transcripts on [issue #26](https://github.com/shsingh/agentpcap/issues/26) |
-| M002 tap overhead | CPU `≤ 3.0%` | CPU `2.164%`, wall `−0.23%` | [PR #111](https://github.com/shsingh/agentpcap/pull/111) merged `dbe8c70`, transcript on [issue #25](https://github.com/shsingh/agentpcap/issues/25) |
+| M002 tap overhead | CPU `≤ 3.0%` | CPU `2.391%`, wall `−0.31%` | the GA walk at `98b1db7` in [the gate report](releases/2026.01.md); transcripts on [issue #25](https://github.com/shsingh/agentpcap/issues/25) |
 | M003 transport coverage | 4 transports · `0` gaps | stdio · TLS · SSE · a2a, four real exchanges | [PR #90](https://github.com/shsingh/agentpcap/pull/90) merged `7c3abc9`; [PR #114](https://github.com/shsingh/agentpcap/pull/114) merged `e87fec7`; [PR #117](https://github.com/shsingh/agentpcap/pull/117) |
 | M004 ledger fidelity | exact match | kind-, name- and fingerprint-exact | [PR #91](https://github.com/shsingh/agentpcap/pull/91) merged `044cc2c`; [PR #87](https://github.com/shsingh/agentpcap/pull/87) merged `ba7e2e8` |
 | M005 triage precision | precision `1.0` · FP `0.0` | `1.0` / `0.0` | [PR #94](https://github.com/shsingh/agentpcap/pull/94) |
 | M006 gate-handoff latency | latency `≤ 2.0 s` | `0.02–0.04 s` | [PR #97](https://github.com/shsingh/agentpcap/pull/97) |
 
-All six hold at the `2026.01-rc1` cut. Every number measures the release binary per
+All six hold at the `2026.01` (GA) cut. Every number measures the release
+binary per
 [ADR-0002](docs/adr/0002-release-gates.md). Each release cut re-runs the gate and the
 release notes carry the fresh table. A release holds every budget, or the notes name
 the one that missed.
@@ -212,9 +216,14 @@ shadow-discovery recall, tap overhead (against the sub-3% published
 figure), transport-coverage matrix, ledger fidelity on capability
 drift, unidentified-flow triage precision, and gate-handoff latency.
 The harness runs in Python under `eval/` and consumes only the CLI and
-export surfaces. Current phase: the `2026.01-rc1` evaluation gate
-shipped ([the gate report](releases/2026.01-rc1.md)). The next gate is
-the `2026.01` general-availability gate.
+export surfaces. Current phase: the `2026.01` general-availability gate
+shipped ([the gate report](releases/2026.01.md)).
+The named riders stay on their issues.
+- The darwin/launchd build gate and the `--cgroup` bare-metal face ride
+  [#157](https://github.com/shsingh/agentpcap/issues/157).
+- The server-socket-mapping family rides
+  [#161](https://github.com/shsingh/agentpcap/issues/161).
+The next release train is `2026.02`.
 
 ## Contributing
 
