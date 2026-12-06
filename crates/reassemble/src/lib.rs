@@ -557,15 +557,43 @@ impl Reassembler {
                 else {
                     continue;
                 };
-                if let Some(p) = v.iter_mut().find(|p| {
+                for p in v.iter_mut() {
                     // the BYTE face (the #169 reviewer round): the gate
                     // compares the parked body itself — the hash rides
                     // the index only, so a colliding payload never
                     // absorbs another call away
-                    p.pid == frame.pid
+                    if !(p.pid == frame.pid
                         && p.req == new_payload
-                        && p.observed_ts.get(..19) == Some(obs_second.as_str())
-                }) {
+                        && p.observed_ts.get(..19) == Some(obs_second.as_str()))
+                    {
+                        continue;
+                    }
+                    // the CHANNEL face (the security-round finding): a
+                    // genuine dying-writer echo carries no live channel
+                    // face — its fd died, its own peer reads the
+                    // unresolved placeholder. A copy naming a LIVE
+                    // channel face (a `chan:` face whose connector is
+                    // not the unresolved placeholder) is the writer's
+                    // second call on another connection, not the echo:
+                    // it never absorbs, and the copy parks its own row
+                    // instead — the ledger never narrows behind a
+                    // five-byte-shape guess
+                    let copy_live_chan: Option<String> = frame
+                        .tap_evidence
+                        .iter()
+                        .find_map(|e| {
+                            let v = e.strip_prefix("chan:")?;
+                            (v != "unresolved").then(|| v.to_string())
+                        });
+                    if let Some(chan) = copy_live_chan {
+                        let pending_owns_chan = p
+                            .tap_evidence
+                            .iter()
+                            .any(|e| e.ends_with(&format!("chan:{chan}")));
+                        if !pending_owns_chan {
+                            continue;
+                        }
+                    }
                     if !p
                         .tap_evidence
                         .iter()
