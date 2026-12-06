@@ -5,7 +5,11 @@
 # the post-gate lane. The capability set is documented in
 # deploy/README.md.
 FROM gcr.io/distroless/cc-debian12:nonroot
-# the maintainer copies the attested release binary at build time
-COPY --chown=65534:65534 agentpcap /usr/local/bin/agentpcap
+# the maintainer copies the attested release binary at build time; the
+# chmod face rides the copy - distroless ships no shell, so a plain COPY
+# lands 0644 and the pod's exec face answers permission denied (the
+# DaemonSet smoke walked the face on a single-node test cluster; the
+# repeatable check rides deploy/check-image.sh)
+COPY --chmod=0755 --chown=65534:65534 agentpcap /usr/local/bin/agentpcap
 USER 65534
 ENTRYPOINT ["/usr/local/bin/agentpcap"]
