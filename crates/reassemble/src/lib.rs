@@ -159,6 +159,36 @@ struct Pending {
     /// The probe direction face (send | receive): the same call seen
     /// by both endpoints carries one copy per direction.
     probe_face: Option<String>,
+    /// The park's body hash (the echo index's second key half, the
+    /// #169 reviewer round): computed once at the park where the slot
+    /// is built, so the completion face finds the pending's own slot
+    /// bucket without re-serializing the body at the bind face.
+    echo_hash: u64,
+}
+
+/// One echo-absorb slot (the narrow C126 face, the #169 reviewer
+/// round): the parked request's position inside the short-lived index
+/// keyed (transport, body hash). Entries ride their one-second bucket
+/// (a stale second never absorbs) and carry the pending's OWN writer
+/// pid — the face that ties a dying-writer copy to its call. The
+/// running second's slots all stay (two parks in one second never
+/// erase each other); only the expired seconds leave.
+struct EchoCopy {
+    /// The parked request's observation second (the 19-char bucket).
+    bucket: String,
+    /// The parked request's writer pid: the narrow face absorbs only
+    /// the dying writer's OWN echo — a distinct client's unresolved
+    /// copy answers a different pid and rides its own row.
+    pid: u32,
+    /// The pending bucket key the slot refers to.
+    key: String,
+    /// The parked request's id.
+    id: String,
+    /// The park's observation sequence (the Pending's `seq_at_park`):
+    /// the completion face removes exactly this park's slot, so two
+    /// parks of one id within the same second never remove each
+    /// other's slot.
+    seq: u64,
 }
 
 struct PendingBucket {
@@ -241,6 +271,16 @@ pub struct Reassembler {
     /// clears per id at the next park and the sweep clears it whole
     /// (bounded).
     socket_completed: HashMap<String, HashMap<String, Vec<(u64, String)>>>,
+    /// The echo-absorb slots (the narrow C126 face, the #169 reviewer
+    /// round): a short-lived index keyed (transport, body hash) built
+    /// from the parks of the running second — an unresolved copy
+    /// answers one hash lookup over same-second, same-pid candidates
+    /// instead of walking the whole pending map, and no parked request
+    /// is re-serialized in the loop (its hash rode the park once).
+    /// Entries expire with their second bucket: the sweep keeps the
+    /// RUNNING second's slots (a request and its unresolved copy can
+    /// straddle a sweep boundary) and drops the expired ones.
+    echo_index: HashMap<(String, u64), Vec<EchoCopy>>,
 }
 
 const TOOLS_EVIDENCE_CAP: usize = 16;
@@ -270,6 +310,7 @@ impl Reassembler {
             next_sweep: Instant::now(),
             obs_seq: 0,
             socket_completed: HashMap::new(),
+            echo_index: HashMap::new(),
         }
     }
 
@@ -354,6 +395,16 @@ impl Reassembler {
         self.socket_completed.retain(|peer, done| {
             done.clear();
             self.sessions.contains_key(peer) || self.pending.contains_key(peer)
+        });
+        // the echo candidates ride one-second buckets: the sweep drops
+        // the expired seconds and keeps the RUNNING second's slots —
+        // a request and its unresolved copy can straddle a sweep
+        // boundary, and the copy must still find its own park (the
+        // #169 reviewer round). The face never grows with old windows.
+        let now_second = now_rfc3339().get(..19).unwrap_or_default().to_string();
+        self.echo_index.retain(|_, slots| {
+            slots.retain(|e| e.bucket == now_second);
+            !slots.is_empty()
         });
         out
     }
@@ -451,6 +502,116 @@ impl Reassembler {
             .iter()
             .find_map(|e| e.strip_prefix("local-end:").map(|v| v.to_string()));
         let new_payload = frame.payload.clone();
+        // the dead-sink echo absorb, the NARROW face (the C126/C116b
+        // family, issue #161; the #169 reviewer round): a dying-writer
+        // copy — its own fd resolve failed inside the pop window —
+        // absorbs into a pending ONLY when the evidence ties it to the
+        // SAME call: the pending's OWN writer pid, the SAME transport
+        // class, the SAME body hash and the SAME one-second observation
+        // bucket — and the final gate compares the parked `req` value
+        // with the copy's own body: the hash stays the INDEX face (the
+        // slot lookup), so a payload whose fnv64 collides never
+        // absorbs. A distinct client's unresolved copy answers a
+        // different pid, never absorbs, and parks its own loss row —
+        // capture loss degrades the ledger, it never silently narrows.
+        // The absorbed copy parks no second record, and the pending
+        // row's evidence carries `echo-copy-absorbed` plus the copy's
+        // OWN peer, so the ledger keeps the second observation's
+        // receipt and names its channel face.
+        //
+        // The walk rides the short-lived echo index: ONE hash lookup
+        // keyed (transport, body hash) over the running second's slots,
+        // never the whole pending map — every parked request's hash
+        // computed and indexed ONCE at its park, so the loop never
+        // re-serializes (the #169 perf finding).
+        if frame
+            .tap_evidence
+            .iter()
+            .any(|e| e == "fd-unresolved-at-pop")
+        {
+            let copy_hash = fnv64(
+                serde_json::to_vec(&new_payload)
+                    .unwrap_or_default()
+                    .as_slice(),
+            );
+            let now_string = now_rfc3339();
+            let obs_second = now_string.get(..19).unwrap_or_default().to_string();
+            let echo_candidates: Option<Vec<(String, String)>> = self
+                .echo_index
+                .get(&(frame.transport.clone(), copy_hash))
+                .map(|slots| {
+                    slots
+                        .iter()
+                        .filter(|e| e.bucket == obs_second && e.pid == frame.pid)
+                        .map(|e| (e.key.clone(), e.id.clone()))
+                        .collect()
+                });
+            // the slot is a position hint; the verification rides the
+            // parked record's OWN fields — a stale slot (the twin's row
+            // already bound and left) never absorbs, the copy rides
+            for (park_key, park_id) in echo_candidates.into_iter().flatten() {
+                let Some(v) = self
+                    .pending
+                    .get_mut(&park_key)
+                    .and_then(|b| b.by_id.get_mut(&park_id))
+                else {
+                    continue;
+                };
+                for p in v.iter_mut() {
+                    // the BYTE face (the #169 reviewer round): the gate
+                    // compares the parked body itself — the hash rides
+                    // the index only, so a colliding payload never
+                    // absorbs another call away
+                    if !(p.pid == frame.pid
+                        && p.req == new_payload
+                        && p.observed_ts.get(..19) == Some(obs_second.as_str()))
+                    {
+                        continue;
+                    }
+                    // the CHANNEL face (the security-round finding): a
+                    // genuine dying-writer echo carries no live channel
+                    // face — its fd died, its own peer reads the
+                    // unresolved placeholder. A copy naming a LIVE
+                    // channel face (a `chan:` face whose connector is
+                    // not the unresolved placeholder) is the writer's
+                    // second call on another connection, not the echo:
+                    // it never absorbs, and the copy parks its own row
+                    // instead — the ledger never narrows behind a
+                    // five-byte-shape guess
+                    let copy_live_chan: Option<String> = frame
+                        .tap_evidence
+                        .iter()
+                        .find_map(|e| {
+                            let v = e.strip_prefix("chan:")?;
+                            (v != "unresolved").then(|| v.to_string())
+                        });
+                    if let Some(chan) = copy_live_chan {
+                        let pending_owns_chan = p
+                            .tap_evidence
+                            .iter()
+                            .any(|e| e.ends_with(&format!("chan:{chan}")));
+                        if !pending_owns_chan {
+                            continue;
+                        }
+                    }
+                    if !p
+                        .tap_evidence
+                        .iter()
+                        .any(|e| e == "echo-copy-absorbed")
+                    {
+                        p.tap_evidence.push("echo-copy-absorbed".to_string());
+                    }
+                    // the copy's OWN channel face rides the row's
+                    // evidence: the ledger names the absorbed
+                    // observation's own peer
+                    let copy_peer = format!("echo-copy-peer:{}", frame.peer);
+                    if !p.tap_evidence.contains(&copy_peer) {
+                        p.tap_evidence.push(copy_peer);
+                    }
+                    return vec![];
+                }
+            }
+        }
         // the observation merge face: the same call observed by both
         // its endpoints parks once. A same-id copy whose own endpoint
         // differs from the existing copy's, and whose body matches it,
@@ -460,7 +621,7 @@ impl Reassembler {
         {
             let bucket = self
                 .pending
-                .entry(key)
+                .entry(key.clone())
                 .or_insert_with(|| PendingBucket { by_id: HashMap::new(), channels: Vec::new() });
             if !bucket.channels.contains(&frame.peer) && is_channel_face(&frame.peer) {
                 bucket.channels.push(frame.peer.clone());
@@ -498,6 +659,34 @@ impl Reassembler {
                 return vec![];
             }
             self.obs_seq += 1;
+            // the echo-index slot (the narrow absorb face's lookup
+            // key): the body hash computes ONCE here and rides the
+            // slot — the index stays the hash face, the parked record
+            // never re-serializes, and the absorb gate verifies the
+            // body itself
+            let parked_ts = now_rfc3339();
+            let body_hash = fnv64(
+                serde_json::to_vec(&new_payload)
+                    .unwrap_or_default()
+                    .as_slice(),
+            );
+            let obs_second = parked_ts.get(..19).unwrap_or_default().to_string();
+            let slots = self
+                .echo_index
+                .entry((frame.transport.clone(), body_hash))
+                .or_default();
+            // the RUNNING second's slots all stay (the #169 reviewer
+            // round): two parks in one second ride two slots, so each
+            // writer's own copy finds its own park — only the expired
+            // seconds leave, and the index face stays bounded
+            slots.retain(|e| e.bucket == obs_second);
+            slots.push(EchoCopy {
+                bucket: obs_second,
+                pid: frame.pid,
+                key: key.clone(),
+                id: id.clone(),
+                seq: self.obs_seq,
+            });
             bucket.by_id.entry(id.clone()).or_default().push(Pending {
                 transport: frame.transport.clone(),
                 peer: frame.peer.clone(),
@@ -507,7 +696,7 @@ impl Reassembler {
                 pid: frame.pid,
                 comm: frame.comm.clone(),
                 tap_evidence: frame.tap_evidence.clone(),
-                observed_ts: now_rfc3339(),
+                observed_ts: parked_ts,
                 seq_at_park: self.obs_seq,
                 parked_at: Instant::now(),
                 sock_local: pending_local.clone(),
@@ -517,6 +706,7 @@ impl Reassembler {
                     .find_map(|e| {
                         e.strip_prefix("probe-face:").map(|v| v.to_string())
                     }),
+                echo_hash: body_hash,
             });
         }
         vec![]
@@ -656,6 +846,25 @@ impl Reassembler {
     }
 
     // -- response path ---------------------------------------------------
+
+    /// The echo slot's completion face (the #169 reviewer round): the
+    /// bound pending left the map, its index slot leaves at the same
+    /// face — the finished calls never ride another copy's candidate
+    /// scan, and the slot list stays the live calls of the running
+    /// second. The removal rides the park's own (transport, body
+    /// hash) bucket and matches the park's observation sequence, so a
+    /// sibling park (one id reused inside the second, byte-identical
+    /// bodies) never loses its own slot, and the bind face never
+    /// re-serializes.
+    fn echo_slot_remove(&mut self, p: &Pending) {
+        let key = (p.transport.clone(), p.echo_hash);
+        if let Some(slots) = self.echo_index.get_mut(&key) {
+            slots.retain(|e| e.seq != p.seq_at_park);
+            if slots.is_empty() {
+                self.echo_index.remove(&key);
+            }
+        }
+    }
 
     fn on_response(&mut self, frame: Frame, id: String) -> Vec<Event> {
         // Bind the response to its pending request. The pipe class
@@ -885,6 +1094,11 @@ impl Reassembler {
         let Some((bind_key, p)) = bound else {
             return vec![self.emit_orphan(frame, vec!["orphan-response".into()])];
         };
+        // the completion face removes the pending's echo slot at the
+        // same face the bind removed the pending (the #169 reviewer
+        // round): the finished call's slot never rides another copy's
+        // candidate scan
+        self.echo_slot_remove(&p);
         // the merge binds the result member, or the error member when
         // the response carries one: the error face rides the evidence
         // and the payload both
