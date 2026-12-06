@@ -370,3 +370,136 @@ fn l112_bare_name_foreign_log_stays_refused() {
     }
     assert_eq!(before, std::fs::read(&log).unwrap(), "byte-identical");
 }
+
+#[test]
+fn l112_dot_prefix_foreign_log_stays_refused() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the spelling face: a lexical parent() call counts
+    // ./ledger.jsonl (parent `.`) as a directory-component scope, and
+    // the canonicalized ancestor candidates then tie the ledger
+    // beside it — the two-character spelling restores the bare-name
+    // bind the component gate closed. Fold the dot components FIRST:
+    // a scope that normalizes to a bare name carries no ledger
+    // identity and binds only through its spelling as written.
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    let log = dir.path().join("ledger.jsonl.access.log");
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"./ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
+    let before = std::fs::read(&log).unwrap();
+    match log_access(&ledger, "agentpcap.verify") {
+        Err(agentpcap_ledger::LedgerError::Io(e)) => {
+            assert!(
+                format!("{e}").contains("another ledger's scope"),
+                "the dot-prefix face names itself: {e}"
+            );
+        }
+        other => panic!("a dot-prefix foreign log refuses the append: {other:?}"),
+    }
+    assert_eq!(before, std::fs::read(&log).unwrap(), "byte-identical");
+}
+
+#[test]
+fn l112_dot_component_upgrade_still_binds() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the surviving upgrade face under the normalized spelling: an
+    // older build ran from the ledger's parent directory and stored
+    // ./out/ledger.jsonl — folding the leading dot gives out/ledger.jsonl,
+    // a two-component scope, and the ancestor walk ties the ledger at
+    // the directory above out/ from ANY cwd.
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("out").join("ledger.jsonl");
+    std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    let log = ledger.parent().unwrap().join("ledger.jsonl.access.log");
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"./out/ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
+
+    let guard = CwdGuard::set(std::path::Path::new("/"));
+    log_access(&ledger, "agentpcap.verify")
+        .expect("the dot-component upgrade face binds from any cwd");
+    drop(guard);
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.contains("\"agentpcap.verify\""), "the entry rides: {text}");
+}
+
+#[test]
+fn l112_parent_dir_scope_binds_as_written_only() {
+    // the symlink face: a fold is purely lexical — `a/../out/ledger.jsonl`
+    // folds to `out/ledger.jsonl` and ties THIS ledger, while the file
+    // system resolves `a/..` through the symlink into the foreign
+    // directory's face (the log was written for THAT ledger). Any scope
+    // carrying a `..` component takes the as-written-only face: it
+    // binds where the spelling resolves, never through a fold.
+    let dir = tempfile::tempdir().unwrap();
+
+    // the foreign estate: a SEPARATE directory tree with its own real
+    // ledger at foreign/child/out — a wrong bind would accept the
+    // append for THAT ledger, never this one
+    let foreign_root = dir.path().join("foreign");
+    let child = foreign_root.join("child");
+    std::fs::create_dir_all(child.join("out")).unwrap();
+    let foreign_ledger = child.join("out").join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&foreign_ledger).unwrap();
+    w.append(&json!({"event": "foreign-init"})).unwrap();
+    drop(w);
+
+    // THIS ledger: <dir>/out/ledger.jsonl
+    let ledger = dir.path().join("out").join("ledger.jsonl");
+    std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&child, &link).expect("the symlink rides");
+
+    // the planted log beside THIS ledger: a real entry shape whose
+    // stored scope rides the symlinked `..` — the fold would tie THIS
+    // ledger
+    let log = ledger.parent().unwrap().join("ledger.jsonl.access.log");
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"link/../out/ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
+    let before = std::fs::read(&log).unwrap();
+
+    // the run rides FROM <dir>: the spelling as written resolves
+    // kernel-side through the symlink — <dir>/link/.. = <dir>/foreign,
+    // and <dir>/foreign/out/ledger.jsonl = the REAL foreign ledger. It
+    // never ties <dir>/out, so the bind refuses and the plant stays
+    // byte-identical — while the lexical fold would have named
+    // <dir>/out/ledger.jsonl and accepted the append
+    {
+        let guard = CwdGuard::set(dir.path());
+        match agentpcap_ledger::log_access(&ledger, "agentpcap.verify") {
+            Err(agentpcap_ledger::LedgerError::Io(e)) => {
+                assert!(
+                    format!("{e}").contains("another ledger's scope"),
+                    "the symlink face names itself: {e}"
+                );
+            }
+            other => panic!(
+                "a symlinked parent-dir scope binds through the fold: {other:?}"
+            ),
+        }
+        drop(guard);
+    }
+    assert_eq!(before, std::fs::read(&log).unwrap(), "byte-identical");
+}
