@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "agentpcap"
-version = "0.0.1-alpha1"
+version = "0.0.1"
 dependencies = [
  "agentpcap-collector",
  "agentpcap-events",
@@ -18,7 +18,7 @@ dependencies = [
 
 [[package]]
 name = "agentpcap-collector"
-version = "0.0.1-alpha1"
+version = "0.0.1"
 dependencies = [
  "aya",
  "libc",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "agentpcap-ledger"
-version = "0.0.1-alpha1"
+version = "0.0.1"
 dependencies = [
  "hex",
  "libc",
@@ -47,7 +47,7 @@ dependencies = [
 
 [[package]]
 name = "agentpcap-reassemble"
-version = "0.0.1-alpha1"
+version = "0.0.1"
 dependencies = [
  "agentpcap-events",
  "agentpcap-ledger",
