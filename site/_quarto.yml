@@ -12,10 +12,10 @@ website:
   repo-actions: [edit, issue]
   page-navigation: true
   page-footer:
-    left: "© 2026 Shain Singh · [shain.singh@owasp.org](mailto:shain.singh@owasp.org) · PGP [9CB1781DC2BB28D37A0155DCAAF8226F3F4C1712](https://github.com/shsingh.gpg)"
+    left: "© 2026 Shain Singh · [shain.singh@owasp.org](mailto:shain.singh@owasp.org) · PGP [4782E4E6B734FCA0D5DA7EB134089DA2AA306113C755E8290C626905BA1E153E](https://keys.openpgp.org/vks/v1/by-email/shain.singh@owasp.org)"
     right:
-      - text: PGP key
-        href: https://github.com/shsingh.gpg
+      - text: PGP keys
+        href: https://github.com/shsingh/agentpcap/blob/main/SECURITY.md#openpgp-key
       - text: Security advisory
         href: https://github.com/shsingh/agentpcap/security/advisories/new
       - text: Governance
