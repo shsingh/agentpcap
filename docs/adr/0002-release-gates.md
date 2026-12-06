@@ -68,6 +68,29 @@ against the published baselines of the survey.
 - Gate rule: M001 passing with M003's full matrix, at M002's cost, is the
   result that decides the project's public claims.
 
+### 2026.01 — the general-availability gate
+
+Scenario: the six-measurement gate re-runs on the `2026.01` tag. The
+harness and budgets match `2026.01-rc1`. The binary rides the release
+publishes.
+
+- Coverage: everything `2026.01-rc1` gates. The gate's own lane rides
+  too. Its faces: the verify subcommand with its chain-verification
+  face. The QUIC opaque-flow face — the spec section 5 SHOULD row. The
+  ledger lanes' scope-bind hardening.
+- Measures: every budget stays inside its rc1 band. The walked receipts
+  re-run on this tag's release binary. Every spec MUST face ships. Each
+  SHOULD face carries or names its state: the QUIC row carried —
+  [ADR-0014](0014-wire-sample-layout-v5-orig-len.md) carries the wire
+  face. The A2A full session semantics name their trailing state behind
+  the MCP path, with no schema change. Each placement receipt walks, or
+  its caveat names verbatim — the tap-lane receipts on
+  [#161](https://github.com/shsingh/agentpcap/issues/161) ride the
+  caveat face.
+- Gate rule: all six measurements sit inside their bands. Every spec
+  MUST face ships. The review-bot sweep resolves. These three close the
+  `2026.01` tag.
+
 ## The documentation sweep inside every gate
 
 A named release never ships with stale documentation. Before the gate
