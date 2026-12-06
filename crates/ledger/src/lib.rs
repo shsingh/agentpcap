@@ -251,9 +251,32 @@ fn open_access_log(log_path: &Path, ledger_path: &Path) -> Result<File, LedgerEr
                 // any ancestor above the same ledger. Every candidate
                 // must tie the ledger's own canonical path; a foreign
                 // absolute scope never does
+                // the upgrade face rides only scopes WITH a directory
+                // component: a bare file name binds beside its ledger
+                // alone — the ancestor walk on a bare name would bind a
+                // foreign log to every same-named ledger on the host
+                let has_directory = Path::new(&s)
+                    .parent()
+                    .map(|d| !d.as_os_str().is_empty())
+                    .unwrap_or(false);
                 let mut candidates: Vec<PathBuf> = vec![PathBuf::from(&s)];
-                for anc in ledger_path.ancestors() {
-                    candidates.push(anc.join(&s));
+                if has_directory {
+                    // the component face: the stored scope rides the
+                    // ledger's own directory chain — every ancestor
+                    // anchors the same stored name, and one of them
+                    // ties the ledger the older run actually read
+                    for anc in ledger_path
+                        .to_path_buf()
+                        .into_boxed_path()
+                        .ancestors()
+                    {
+                        candidates.push(anc.join(&s));
+                    }
+                } else if let Some(parent) = ledger_path.parent() {
+                    // the bare-name face: the scope binds beside its
+                    // ledger and nowhere else — the ancestor walk would
+                    // bind a foreign log to every same-named ledger
+                    candidates.push(parent.join(&s));
                 }
                 match here {
                     Ok(b) => candidates.iter().any(|cand| {

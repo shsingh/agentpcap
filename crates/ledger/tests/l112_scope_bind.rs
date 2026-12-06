@@ -1,3 +1,4 @@
+use std::io::Write as _;
 // L112 — the scope-bind regression cells (`tests/matrix/LEDGER.md`,
 // the C020 lane).
 // The access log's entries carry the ledger's canonical path, so the
@@ -92,7 +93,6 @@ fn l112_foreign_scope_stays_refused() {
 #[test]
 fn l112_stored_relative_scope_survives_a_cwd_change() {
     use agentpcap_ledger::{verify_chain, LedgerReader};
-    use std::io::Write as _;
 
     // the compatibility face: a log entry an OLDER build stored with a
     // relative scope ("ledger.jsonl") still binds the same file when a
@@ -261,7 +261,6 @@ fn l112_rotated_giant_line_skips_bounded() {
 #[test]
 fn l112_stored_directory_scope_survives_a_cwd_change() {
     use agentpcap_ledger::{log_access, LedgerWriter};
-    use std::io::Write as _;
 
     // the upgrade face: an older build stored the scope WITH its
     // directory component ("out/ledger.jsonl", relative to that run's
@@ -290,4 +289,40 @@ fn l112_stored_directory_scope_survives_a_cwd_change() {
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.contains("agentpcap.verify"), "the read rides: {text}");
     assert!(matches!(agentpcap_ledger::verify_chain(&ledger), Ok(1)));
+}
+
+#[test]
+fn l112_bare_name_foreign_log_stays_refused() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the bind-safety face: a bare stored scope binds beside its own
+    // ledger only — a foreign entry log hard-linked beside a
+    // same-named ledger refuses (the round-162 receipt: the ancestor
+    // walk on a bare name would bind every same-named ledger)
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the planted foreign log: a REAL entry shape, whose stored scope
+    // binds a DIFFERENT directory (the foreign face's own scope)
+    let log = dir.path().join("ledger.jsonl.access.log");
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"/elsewhere/ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
+    let before = std::fs::read(&log).unwrap();
+
+    match log_access(&ledger, "agentpcap.verify") {
+        Err(agentpcap_ledger::LedgerError::Io(e)) => {
+            assert!(
+                format!("{e}").contains("another ledger's scope"),
+                "the foreign-scope face names itself: {e}"
+            );
+        }
+        other => panic!("a foreign same-named log refuses the append: {other:?}"),
+    }
+    assert_eq!(before, std::fs::read(&log).unwrap(), "byte-identical");
 }
