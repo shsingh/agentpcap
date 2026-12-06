@@ -261,8 +261,14 @@ fn pipe_fd_face(fd: u32) -> (u64, u32) {
 }
 
 // The ADR-0003 capture filter, shared by the pipe and the socket taps:
-// the calibration sentinel, or `{` plus the `jsonrpc` member within the
-// first 40 bytes with the leading whitespace skipped.
+// the calibration sentinel, JSON-RPC candidates, or a QUIC v1 long
+// header (the spec section 5 opaque-flow SHOULD face: the form bit set,
+// the fixed bit set, and a version word the userspace classifier
+// carries — v1, v2, version-negotiation zero, or a draft). Short
+// headers ride no version word and stay un-admitted: a mid-stream
+// attach yields no flow row until the next long-header packet, and
+// random binary noise that happens to start with 0x40/0xc0 bytes still
+// refuses on the version face.
 #[inline(always)]
 #[inline(never)]
 fn candidate(buf: *const u8, avail: usize) -> bool {
@@ -287,6 +293,27 @@ fn candidate(buf: *const u8, avail: usize) -> bool {
         if sniff.starts_with(b"agentpcap-c") {
             // the calibration sentinel rides
             return true;
+        }
+        // the QUIC long-header face: the version word at bytes 1..5 in
+        // one of the families the userspace classifier answers. The
+        // versioned families (v1, v2, drafts) carry the form and fixed
+        // bits; version negotiation may clear the fixed bit (RFC 8999),
+        // so its face keys on the form bit alone
+        if probe >= 5 {
+            let ver = ((sniff[1] as u32) << 24)
+                | ((sniff[2] as u32) << 16)
+                | ((sniff[3] as u32) << 8)
+                | (sniff[4] as u32);
+            let known = ver == 0
+                || ver == 0x0000_0001
+                || ver == 0x0000_0002
+                || (ver & 0xff00_0000) == 0xff00_0000;
+            if known
+                && ((ver == 0 && (sniff[0] & 0x80) != 0)
+                    || (ver != 0 && (sniff[0] & 0xc0) == 0xc0))
+            {
+                return true;
+            }
         }
         let mut j = 0usize;
         while j < 16 {
