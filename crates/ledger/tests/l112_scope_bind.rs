@@ -1,10 +1,13 @@
+use std::io::Write as _;
 // L112 — the scope-bind regression cells (`tests/matrix/LEDGER.md`,
 // the C020 lane).
 // The access log's entries carry the ledger's canonical path, so the
-// bind face survives working-directory changes and spelling
-// differences: a stored entry written under one spelling stays
-// healthy through a run from another cwd, and a log bound to another
-// ledger's path refuses with the planted file byte-identical.
+// bind face survives working-directory changes for directory-component
+// and absolute spellings: a stored entry written under one of those
+// spellings stays healthy through a run from another cwd, and a log
+// bound to another ledger's path refuses with the planted file
+// byte-identical. A bare-name spelling binds only through the spelling
+// as written — the narrowed face rides the two bare-name cells below.
 // Spec: docs/spec.md#7-the-flow-ledger.
 // Cell ledger: tests/matrix/LEDGER.md.
 
@@ -90,13 +93,15 @@ fn l112_foreign_scope_stays_refused() {
 }
 
 #[test]
-fn l112_stored_relative_scope_survives_a_cwd_change() {
-    use agentpcap_ledger::{verify_chain, LedgerReader};
-    use std::io::Write as _;
+fn l112_bare_name_scope_binds_as_written_only() {
+    use agentpcap_ledger::{log_access, LedgerReader, LedgerWriter, verify_chain};
 
-    // the compatibility face: a log entry an OLDER build stored with a
-    // relative scope ("ledger.jsonl") still binds the same file when a
-    // later run walks in from another cwd
+    // the narrowed face: a bare stored scope ("ledger.jsonl") carries
+    // no ledger identity, so it binds only when the spelling as
+    // written resolves to this ledger. From the ledger's own
+    // directory the older log binds; from any other cwd the bind
+    // refuses — a parent/ancestor tie on a bare name would accept a
+    // foreign log planted beside every same-named ledger on the host.
     let dir = tempfile::tempdir().unwrap();
     let ledger = dir.path().join("ledger.jsonl");
     let mut w = LedgerWriter::create(&ledger).unwrap();
@@ -104,21 +109,55 @@ fn l112_stored_relative_scope_survives_a_cwd_change() {
     drop(w);
 
     let log = dir.path().join("ledger.jsonl.access.log");
-    let mut f = std::fs::File::create(&log).unwrap();
-    writeln!(f, "{{\"actor\":\"agentpcap.report\",\"scope\":\"ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}}").unwrap();
-    drop(f);
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
 
-    // the later run rides from another cwd with the absolute spelling
-    let guard = CwdGuard::set(std::path::Path::new("/"));
-    log_access(&ledger, "agentpcap.verify").expect("the stored relative scope binds");
-    drop(guard);
-
+    // face 1: the run's cwd IS the ledger's directory — the spelling
+    // as written resolves to the ledger, the older log binds, and the
+    // access entry appends
+    {
+        let guard = CwdGuard::set(dir.path());
+        log_access(&ledger, "agentpcap.verify")
+            .expect("the bare scope binds beside its ledger");
+        drop(guard);
+    }
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.contains("\"agentpcap.verify\""), "the entry rides: {text}");
-    // the ledger still chains and the reader answers its rows
+
+    // face 2: the run rides in from another cwd — the bare spelling
+    // refuses there (fail-closed: the stored scope carries no
+    // identity), and the log stays byte-identical
+    let before = std::fs::read(&log).unwrap();
+    {
+        let guard = CwdGuard::set(std::path::Path::new("/"));
+        match log_access(&ledger, "agentpcap.verify") {
+            Err(agentpcap_ledger::LedgerError::Io(e)) => {
+                assert!(
+                    format!("{e}").contains("another ledger's scope"),
+                    "the narrowed face names itself: {e}"
+                );
+            }
+            other => panic!("a bare scope refuses from another cwd: {other:?}"),
+        }
+        drop(guard);
+    }
+    assert_eq!(
+        before,
+        std::fs::read(&log).unwrap(),
+        "the log stays byte-identical across the refusal"
+    );
     assert!(matches!(verify_chain(&ledger), Ok(1)));
-    let reader = LedgerReader::open(&ledger, "l112.reader").unwrap();
-    assert_eq!(reader.len(), 1);
+    // the reader face rides beside the ledger too: the bare-name log
+    // binds through the spelling as written from the ledger's own cwd
+    {
+        let guard = CwdGuard::set(dir.path());
+        let reader = LedgerReader::open(&ledger, "l112.reader").unwrap();
+        assert_eq!(reader.len(), 1);
+        drop(guard);
+    }
 }
 
 #[test]
@@ -261,7 +300,6 @@ fn l112_rotated_giant_line_skips_bounded() {
 #[test]
 fn l112_stored_directory_scope_survives_a_cwd_change() {
     use agentpcap_ledger::{log_access, LedgerWriter};
-    use std::io::Write as _;
 
     // the upgrade face: an older build stored the scope WITH its
     // directory component ("out/ledger.jsonl", relative to that run's
@@ -290,4 +328,45 @@ fn l112_stored_directory_scope_survives_a_cwd_change() {
     let text = std::fs::read_to_string(&log).unwrap();
     assert!(text.contains("agentpcap.verify"), "the read rides: {text}");
     assert!(matches!(agentpcap_ledger::verify_chain(&ledger), Ok(1)));
+}
+
+#[test]
+fn l112_bare_name_foreign_log_stays_refused() {
+    use agentpcap_ledger::{log_access, LedgerWriter};
+
+    // the bind-safety face: a stored bare scope ("ledger.jsonl")
+    // carries no ledger identity — a foreign log written for a
+    // DIFFERENT ledger, planted beside a same-named ledger, would tie
+    // under a parent/ancestor bind and silently accept the append.
+    // Fail-closed refuses it, and the plant stays byte-identical.
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("ledger.jsonl");
+    let mut w = LedgerWriter::create(&ledger).unwrap();
+    w.append(&json!({"event": "init"})).unwrap();
+    drop(w);
+
+    // the planted foreign log: a REAL entry shape whose stored scope
+    // is a bare name, as an older build wrote from the ledger's own
+    // directory on another host
+    let log = dir.path().join("ledger.jsonl.access.log");
+    std::fs::write(
+        &log,
+        "{\"actor\":\"agentpcap.report\",\"scope\":\"ledger.jsonl\",\"ts\":\"2026-12-01T00:00:00Z\"}\n",
+    )
+    .unwrap();
+    let before = std::fs::read(&log).unwrap();
+
+    // the cell cwd is the crate directory, where no ledger.jsonl
+    // exists — the bare spelling resolves nowhere, and the bind
+    // refuses instead of tying the ledger beside it
+    match log_access(&ledger, "agentpcap.verify") {
+        Err(agentpcap_ledger::LedgerError::Io(e)) => {
+            assert!(
+                format!("{e}").contains("another ledger's scope"),
+                "the bare-name face names itself: {e}"
+            );
+        }
+        other => panic!("a foreign same-named log refuses the append: {other:?}"),
+    }
+    assert_eq!(before, std::fs::read(&log).unwrap(), "byte-identical");
 }
