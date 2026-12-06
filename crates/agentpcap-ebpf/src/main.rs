@@ -37,7 +37,12 @@ pub struct PipeSample {
     chan_inode: u64,
     /// The fd's super-block s_magic (pipefs rides 0x50495045).
     fs_magic: u32,
-    _pad: u32,
+    /// The syscall's own size face (the #156 round): the length the
+    /// syscall returned or requested, uncapped — the captured bytes in
+    /// `len` are a bounded prefix of it. A QUIC relabel checks its
+    /// header bounds against this face, never the capture. Rides the
+    /// old alignment pad's slot: the wire const-locks 304 on both sides.
+    orig_len: u32,
 }
 
 const _: () = assert!(core::mem::size_of::<PipeSample>() == 304);
@@ -430,6 +435,7 @@ pub fn agentpcap(mut ctx: TracePointContext) -> i64 {
     } else {
         count
     };
+    let orig_len_u32: u32 = count as u32;
 
     // The invoke counter lives before the capture filter: health stays
     // independent of the filter (ADR 0003).
@@ -519,12 +525,12 @@ pub fn agentpcap(mut ctx: TracePointContext) -> i64 {
             pid: ns_tgid(),
             ppid: lineage,
             len: take as u32,
+            orig_len: orig_len_u32,
             fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
             chan_inode,
             fs_magic,
-            _pad: 0,
         };
         if take > 0 {
             if bpf_probe_read_user_buf(buf as *const u8, &mut sample.first_bytes[..take]).is_err() {
@@ -626,6 +632,7 @@ pub fn agentpcap_send_exit(mut ctx: TracePointContext) -> i64 {
     let take = (ret as u64 as usize)
         .min(saved.cap as usize)
         .min(PAYLOAD_BYTES_CAP as usize);
+    let orig_len_u32: u32 = ret as u32;
     unsafe {
         if take == 0 || saved.ubuf == 0 {
             return 0;
@@ -637,12 +644,12 @@ pub fn agentpcap_send_exit(mut ctx: TracePointContext) -> i64 {
             pid: ns_tgid(),
             ppid: 0,
             len: take as u32,
+            orig_len: orig_len_u32,
             fd: saved.fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
                     chan_inode: 0,
             fs_magic: 0,
-            _pad: 0,
         };
         if bpf_probe_read_user_buf(saved.ubuf as *const u8, &mut sample.first_bytes[..take])
             .is_err()
@@ -767,6 +774,7 @@ pub fn agentpcap_recv_exit(mut ctx: TracePointContext) -> i64 {
     let take = (ret as u64 as usize)
         .min(saved.cap as usize)
         .min(PAYLOAD_BYTES_CAP as usize);
+    let orig_len_u32: u32 = ret as u32;
     unsafe {
         if take == 0 || saved.ubuf == 0 {
             return 0;
@@ -778,12 +786,12 @@ pub fn agentpcap_recv_exit(mut ctx: TracePointContext) -> i64 {
             pid: ns_tgid(),
             ppid: 1, // the receive direction face (the send faces ride 0)
             len: take as u32,
+            orig_len: orig_len_u32,
             fd: saved.fd,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
                     chan_inode: 0,
             fs_magic: 0,
-            _pad: 0,
         };
         if bpf_probe_read_user_buf(saved.ubuf as *const u8, &mut sample.first_bytes[..take]).is_err()
         {
@@ -994,6 +1002,7 @@ fn tls_collect(ret: i32, is_read: u32) -> i64 {
         Ok(v) => v,
         Err(_) => return 0,
     };
+    let orig_len_u32: u32 = count as u32;
     let take = (count as usize).min(PAYLOAD_BYTES_CAP as usize);
     if take == 0 || ubuf == 0 {
         return 0;
@@ -1010,12 +1019,12 @@ fn tls_collect(ret: i32, is_read: u32) -> i64 {
             pid: ns_tgid(),
             ppid: is_read,
             len: take as u32,
+            orig_len: orig_len_u32,
             fd: 0,
             first_bytes: [0u8; 256],
             comm: aya_ebpf::helpers::bpf_get_current_comm().unwrap_or([0u8; 16]),
                     chan_inode: 0,
             fs_magic: 0,
-            _pad: 0,
         };
         if bpf_probe_read_user_buf(buf, &mut sample.first_bytes[..take]).is_err() {
             if let Some(slot) = TLS_CANARY.get_ptr_mut(SLOT_READ_FAIL) {

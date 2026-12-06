@@ -1225,10 +1225,11 @@ fn tap(ledger_path: PathBuf, duration_secs: u64, cgroup: Option<u64>, mode: Mode
                 // versioned long-header face — the fixed bit and the
                 // dcid bound — may relabel it, and the version-zero arm
                 // alone never does
+                let orig_len = s.orig_len as usize;
                 let face = if transport == agentpcap_collector::TRANSPORT_UDP {
-                    agentpcap_collector::classify_udp_quic(payload_bytes)
+                    agentpcap_collector::classify_udp_quic(payload_bytes, orig_len)
                 } else if transport == "socket-unresolved" {
-                    agentpcap_collector::classify_udp_quic_versioned(payload_bytes)
+                    agentpcap_collector::classify_udp_quic_versioned(payload_bytes, orig_len)
                 } else {
                     None
                 };
