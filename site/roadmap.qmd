@@ -3,8 +3,10 @@ title: Roadmap
 description: "The agentpcap release gates as shipped issues: alpha1, alpha2, the rc1 evaluation gate and the 2026.01 general-availability gate shipped."
 ---
 
-The build-out runs in four gates. One gate = one named milestone: it ships
+The build-out runs in named gates. One gate = one named milestone: it ships
 when its scenarios pass and their evidence posts ([ADR-0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md)).
+The `2026.01` train ran four gates. The `2026.02` train opens with
+`2026.02-alpha1`.
 The live board carries the same set of cards:
 [agentpcap — Roadmap & Build Board](https://github.com/users/shsingh/projects/7).
 
@@ -33,12 +35,14 @@ The `2026.01` signed tag re-cuts at this milestone's merged head.
 Both lanes' fixes then ride the shipped binary.
 Both assets publish with their SLSA Build Level 2 attestations.
 The named riders stay on their issues.
-- The darwin/launchd build gate and the `--cgroup` bare-metal face ride
-  [#157](https://github.com/shsingh/agentpcap/issues/157).
-- The server-socket-mapping family rides
-  [#161](https://github.com/shsingh/agentpcap/issues/161).
-- #171 carries the c134 face.
-The next release train is `2026.02`.
+The `2026.02-alpha1` gate opens. Its issue set rides the open slices.
+The darwin/launchd build gate and the `--cgroup` bare-metal face ride
+[#157](https://github.com/shsingh/agentpcap/issues/157).
+The server-port evidence face rides
+[#171](https://github.com/shsingh/agentpcap/issues/171).
+The gate definitions ride
+[ADR-0016](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0016-2026.02-alpha1-gate.md).
+The gate report ships as `releases/2026.02-alpha1.md` when both slices close.
 
 ## Release gates
 
@@ -48,6 +52,7 @@ The next release train is `2026.02`.
 | 2026.01-alpha2 | the fleet plus remote Streamable HTTP, attributed mode active on every host | M003 coverage matrix; M004 capability drift |
 | 2026.01-rc1 | full fleet with seeded shadow deployments | M001 recall, M002 overhead delta, M003 full matrix, M004 fidelity, M005 triage precision, M006 handoff latency — gate rule: M001 passing with M003 at M002 cost |
 | 2026.01 | general availability | [ADR-0015](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0015-2026.01-general-availability-gate.md) defines the face: the rc1 six-measurement gate re-runs on the tagged source build — same budgets, every MUST shipped, the QUIC SHOULD face carried ([PR #164](https://github.com/shsingh/agentpcap/pull/164)), the placement caveats named verbatim |
+| 2026.02-alpha1 | the open riders close at the gate head: the darwin/launchd build gate, the `--cgroup` bare-metal face, the server-port evidence face | [ADR-0016](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0016-2026.02-alpha1-gate.md) defines the face: the launchd receipts land in the recipes pages, or the `--cgroup` caveat rides named verbatim, and `c134_quic_opaque_flow` answers its server-port assertion; no new measurement set |
 
 ## 2026.01-alpha1 — MVP: the stdio class, end to end
 
@@ -117,6 +122,20 @@ The placement face rides [PR #170](https://github.com/shsingh/agentpcap/pull/170
 | [#161](https://github.com/shsingh/agentpcap/issues/161) | the probe cell faces on the tap lane (c113/c126/c131) | tap,kernel-integration |
 | [#169](https://github.com/shsingh/agentpcap/pull/169) | fix(tap): the three probe-lane faces close with walked receipts | tap,release-gate |
 | [#170](https://github.com/shsingh/agentpcap/pull/170) | fix(deploy): the image exec bit and the DaemonSet smoke receipts | deploy,release-gate |
+| [#171](https://github.com/shsingh/agentpcap/issues/171) | c134 rides the server-socket-mapping family | tap,kernel-integration |
+
+## 2026.02-alpha1 — The open riders close
+
+The gate opens after the `2026.01` train.
+Two slices ride the gate.
+The conditions ride
+[ADR-0016](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0016-2026.02-alpha1-gate.md).
+The gate evidence ships as `releases/2026.02-alpha1.md` when both slices
+close.
+
+| Issue | Title | Labels |
+|---|---|---|
+| [#157](https://github.com/shsingh/agentpcap/issues/157) | release: the GA walkthrough faces - launchd, DaemonSet, cgroup bare metal | release-gate,ga-lane |
 | [#171](https://github.com/shsingh/agentpcap/issues/171) | c134 rides the server-socket-mapping family | tap,kernel-integration |
 
 ## The measurement set
