@@ -31,9 +31,9 @@ issue task, tests in the same change, merge via pull request.
 | Path | Purpose |
 | --- | --- |
 | `crates/agentpcap/` | operator CLI (`tap`, `record`, `report`, `export`, `diff`); subcommands grow on the ladder |
-| `crates/ledger/` | the append-only, prev-hash-chained JSONL writer, verifier and conformance runner |
-| `crates/events/` | the versioned event record — the interface contract |
-| `crates/collector/` | the pipe collector's userspace half: wire format, match, tap |
+| `crates/agentpcap-ledger/` | the append-only, prev-hash-chained JSONL writer, verifier and conformance runner |
+| `crates/agentpcap-events/` | the versioned event record — the interface contract |
+| `crates/agentpcap-collector/` | the pipe collector's userspace half: wire format, match, tap |
 | `crates/agentpcap-ebpf/` | the eBPF objects (standalone workspace, `bpfel-unknown-none`) |
 | `docs/spec.md` | product specification (canonical) |
 | `docs/paper/` | the research note and its figures |
