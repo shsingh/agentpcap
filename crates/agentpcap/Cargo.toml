@@ -6,10 +6,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-agentpcap-collector = { path = "../collector" }
-agentpcap-events = { path = "../events" }
-agentpcap-ledger = { path = "../ledger" }
-agentpcap-reassemble = { path = "../reassemble" }
+agentpcap-collector = { path = "../agentpcap-collector" }
+agentpcap-events = { path = "../agentpcap-events" }
+agentpcap-ledger = { path = "../agentpcap-ledger" }
+agentpcap-reassemble = { path = "../agentpcap-reassemble" }
 aya = "0.13"
 libc = "0.2"
 serde_json = "1"

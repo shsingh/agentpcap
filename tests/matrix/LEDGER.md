@@ -67,7 +67,7 @@ kprobe on `ksys_write` attaches but never fires on the OrbStack
 | L103 | [§7 The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) | torn fixture answers `torn-tail` | GREEN on `feat/2026.01-alpha1` |
 | L104 | [§4 Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema) | schema-mismatch fixture answers `schema-mismatch`; a writer record carrying a foreign `schema_version` is refused and the chain continues for a versionless record | GREEN on `feat/2026.01-alpha1` |
 
-Fixture cases (`crates/ledger/tests/fixtures/ledger/`): `01-genesis`,
+Fixture cases (`crates/agentpcap-ledger/tests/fixtures/ledger/`): `01-genesis`,
 `02-rotated` (`+ .1` continuation), `03-tampered`, `04-torn`,
 `05-schema-mismatch`. A continuation segment carries no own `.expect`;
 it belongs to its base case.
