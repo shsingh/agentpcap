@@ -6,7 +6,7 @@ title: "Recipe 20 — Ask whether the ledger still chains"
 |---|---|---|---|---|
 | verify | Review | easy | 2 min | integrity |
 
-**Problem.** A review must know the ledger's links still hold before its rows answer anything. The hash chain ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) — every append's `prev` field) binds each record to the line before it.
+**Problem.** A review must know the ledger's links still hold before its rows answer anything. The hash chain ([Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) — every append's `prev` field) binds each record to the line before it.
 
 **Solution.** `verify --ledger <path>` re-walks the chain. A clean face answers with the record count on exit 0. A failure face answers on stderr with exit 1. Those faces: a broken chain, a torn tail, a malformed line, or a path that does not exist. The run writes nothing to the ledger itself. The read leaves its `agentpcap.verify` entry in the adjacent access log, like every other read face:
 
@@ -69,7 +69,7 @@ usage: agentpcap record --ledger <path> [--source <face>]
 
 The no-write face rode a sha256 before-and-after check on the ledger. The hash reads the same across the verify run.
 
-**Discussion.** The face checks the links inside the file handed to it. An edit to the final record rides outside it: no later link diverges. A clean removal of trailing records can still answer `0`. The command does not prove completeness or authenticity by itself. The stronger claims ride the operator's own retained record count or hash beside the file. Every other face answers loudly. A review that matters runs `verify` first, then reads. The cells ride [C020](https://github.com/shsingh/agentpcap/blob/main/tests/matrix/LEDGER.md); the library faces carry the rest ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+**Discussion.** The face checks the links inside the file handed to it. An edit to the final record rides outside it: no later link diverges. A clean removal of trailing records can still answer `0`. The command does not prove completeness or authenticity by itself. The stronger claims ride the operator's own retained record count or hash beside the file. Every other face answers loudly. A review that matters runs `verify` first, then reads. The cells ride [C020](https://github.com/shsingh/agentpcap/blob/main/tests/matrix/LEDGER.md); the library faces carry the rest ([Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
 
 ---
 

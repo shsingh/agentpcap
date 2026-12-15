@@ -3,7 +3,7 @@
 // faces (chunked-join, sse-data-line) leaves those faces ON the merged
 // session record — the merge never folds the reply's capture proof
 // away. The request half's evidence stays; the dedup keeps one line.
-// Spec: docs/spec.md#6-classification, ADR-0006.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification), ADR-0006.
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

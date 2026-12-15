@@ -3,7 +3,7 @@
 // file as SSL_write). The test's own writeln drives libc's write
 // in-process; the canary must move. A flat canary here means the
 // kernel's uprobe path never fires, distinct from any TLS-specific
-// cause. Spec: docs/spec.md#8-modes.
+// cause. Spec: [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 
 use std::io::Write;
 use std::time::{Duration, Instant};

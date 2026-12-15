@@ -1,7 +1,7 @@
 // L101-L104 — the conformance fixtures: every fixture under
 // `tests/fixtures/ledger` gets its expectation verdict back:
 // chain-ok, chain-broken, torn-tail, schema-mismatch.
-// Spec: docs/spec.md#7-the-flow-ledger. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger). Cell ledger: tests/matrix/LEDGER.md.
 
 use agentpcap_ledger::conformance;
 use std::path::PathBuf;

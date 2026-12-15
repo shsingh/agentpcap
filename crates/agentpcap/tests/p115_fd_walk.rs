@@ -5,7 +5,7 @@
 // after the calibration face: the test owns the pipe and holds BOTH
 // ends open through the window, then closes them (the writer-exit
 // face the /proc walk could never survive).
-// Spec: docs/spec.md#5-collectors.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 //
 // Cell ledger: tests/matrix/LEDGER.md.
 

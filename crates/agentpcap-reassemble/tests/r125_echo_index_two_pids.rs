@@ -6,7 +6,7 @@
 // absorbs. A wiped slot makes the first writer's copy park again, and
 // the ledger records one call twice — capture loss degrades the
 // ledger, it never silently narrows.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_ledger::now_rfc3339;

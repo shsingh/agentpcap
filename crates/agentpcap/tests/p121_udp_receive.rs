@@ -3,7 +3,7 @@
 // at entry, the capture bounds by the kernel's byte count), and the
 // resolver's table face names the transport — a UDP connection is
 // udp, never tcp. The request/result pair merges on the five-tuple.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use std::net::UdpSocket;
 use std::process::{Command, Stdio};

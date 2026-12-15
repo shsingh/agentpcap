@@ -5,7 +5,7 @@
 // and the server answers on stdout (captured). The tap sees every write
 // on both ends. The cell asserts: the ledger records the initialize
 // framing and the tools/call, and the excerpt rides the receipt.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#13-evaluation-hooks.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §13 — Evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks).
 
 use std::io::{BufRead, Write};
 use std::process::{Command, Stdio};

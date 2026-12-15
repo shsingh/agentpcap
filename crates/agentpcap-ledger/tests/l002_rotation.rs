@@ -1,6 +1,6 @@
 // L002 — rotation preserves the prefix: a closed segment moves to
 // `<name>.<n>` and the fresh segment continues the chain with its `prev`
-// set from the last record of the closed segment. Spec §7.
+// set from the last record of the closed segment. [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 
 use agentpcap_ledger::{verify_chain, LedgerWriter};
 use serde_json::json;

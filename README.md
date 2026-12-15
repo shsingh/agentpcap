@@ -23,13 +23,13 @@ M006 handoff reads `≈0.02–0.04 s` against the 2-second budget.
 [The gate report](releases/2026.01.md) carries the receipts.
 Early development,
 specification-first. The specification
-([`docs/spec.md`](docs/spec.md)) is in force and renders in CI. The
+([agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification)) is in force and renders in CI. The
 reference implementation builds to it in Rust (eBPF via
 [aya](https://github.com/aya-rs/aya)).
 
 ## Measured budgets
 
-The six [§13 evaluation hooks](docs/spec.md#13-evaluation-hooks)
+The six [Spec §13 — Evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks)
 measurements post as the budgets [ADR-0002](docs/adr/0002-release-gates.md)
 binds. Every number links its receipt from the
 [`2026.01` gate](releases/2026.01.md).
@@ -92,7 +92,7 @@ limit, and the answer agentpcap gives for that limit.
 
 | Solution | What it covers | Structural limit | agentpcap's answer |
 |---|---|---|---|
-| [agentgateway](https://agentgateway.dev) (Linux Foundation) — Rust proxy for MCP and A2A | protocol-aware routing and policy for routed traffic; `tools/list` and `tools/call` tracing | in-path by configuration: traffic that does not traverse it is invisible | the tap sees the bypass flows; agentgateway's exports feed the same ledger ([spec §11](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)) |
+| [agentgateway](https://agentgateway.dev) (Linux Foundation) — Rust proxy for MCP and A2A | protocol-aware routing and policy for routed traffic; `tools/list` and `tools/call` tracing | in-path by configuration: traffic that does not traverse it is invisible | the tap sees the bypass flows; agentgateway's exports feed the same ledger ([Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)) |
 | In-path enterprise gateways (Netskope Agentic Broker, Palo Alto AI Gateway class) | MCP visibility, catalogs, enforcement at the Zero Trust exchange | same in-path boundary; coverage ends where routing ends | out-of-path capture on the host; the bypass class is the named target |
 | [Microsoft Global Secure Access MCP logging](https://learn.microsoft.com/en-us/entra/global-secure-access/how-to-view-model-context-protocol-logging) | deep-packet-inspection MCP identification with session records | requires TLS inspection on the network path; local stdio servers invisible (no network footprint) | plaintext captured at the host TLS boundary (attributed by default); the pipe collector observes stdio directly |
 | [Cloudflare Gateway MCP detection](https://blog.cloudflare.com/mcp-security-updates) (`is_mcp` selector) | header-heuristic classification (`MCP-Protocol-Version` positive signal); requires decryption on the path | absence of the header proves nothing; legacy and early-session traffic escape; decryption required | classification from protocol semantics in the reassembler; the header is recorded evidence, never the gate |
@@ -113,22 +113,27 @@ capabilities, when.
 - **tap points** — three collectors, one event model, all read-only: an
   eBPF socket collector filtered by cgroup and process lineage, a
   TLS-boundary collector (uprobes; attributed mode only), and a pipe
-  collector for the stdio transport.
+  collector for the stdio transport; the layers and the transports
+  ride [Spec §3 — Architecture](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#3-architecture) and [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 - **protocol reassembly** — MCP initialization, tool discovery, tool
   invocation and server-initiated messages as session events; A2A task
   handoffs; anything agent-shaped but unattributed becomes a
-  first-class unidentified-flow event with probing leads.
+  first-class unidentified-flow event with probing leads; the verdict
+  decision rides [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 - **the flow ledger** — JSON Lines, append-only, hash-chained (`prev`
   field), access-logged. Tool messages ride the record: method,
   arguments and result. Retention and redaction are operator settings;
-  rotation preserves the prefix; no index is built.
+  rotation preserves the prefix; no index is built; the chain, the
+  rotation and the access-log faces ride [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)
+  and the record face rides [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 - **gate handoff** — the event stream feeds a criteria gate; policy is
-  the operator's own declared criteria, verified on the stream.
+  the operator's own declared criteria, verified on the stream; the
+  criteria surface rides [Spec §12 — Gate handoff](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#12-gate-handoff).
 
 ## Quick examples
 
 The commands below are the specified interface; the binary builds to
-them (spec, Sections 4 to 10).
+them ([Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema) to [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment)).
 
 ```bash
 # the ingest face: append JSON Lines events from stdin
@@ -152,21 +157,10 @@ agentpcap verify --ledger /var/lib/agentpcap/ledger.jsonl
 
 ## Specification
 
-The canonical specification is [`docs/spec.md`](docs/spec.md). Every
+The canonical specification is [agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification). Every
 issue links the sections it implements through the heading anchors. It
 renders to text, HTML and PDF artifacts in CI.
 
-| Section | Anchor |
-|---|---|
-| Architecture | [`docs/spec.md#3-architecture`](docs/spec.md#3-architecture) |
-| Event record schema | [`docs/spec.md#4-event-record-schema`](docs/spec.md#4-event-record-schema) |
-| Collectors and transport coverage | [`docs/spec.md#5-collectors-and-transport-coverage`](docs/spec.md#5-collectors-and-transport-coverage) |
-| Classification | [`docs/spec.md#6-classification`](docs/spec.md#6-classification) |
-| The flow ledger | [`docs/spec.md#7-the-flow-ledger`](docs/spec.md#7-the-flow-ledger) |
-| Modes | [`docs/spec.md#8-modes`](docs/spec.md#8-modes) |
-| Operator CLI | [`docs/spec.md#9-operator-cli`](docs/spec.md#9-operator-cli) |
-| Deployment | [`docs/spec.md#10-deployment`](docs/spec.md#10-deployment) |
-| Coexistence and deduplication | [`docs/spec.md#11-coexistence-and-flow-deduplication`](docs/spec.md#11-coexistence-and-flow-deduplication) |
 
 ## Companion artifacts
 
@@ -182,7 +176,8 @@ renders to text, HTML and PDF artifacts in CI.
 ## Deployment
 
 Two placement modes, one binary, one event schema; capture is
-Linux-only, review runs anywhere.
+Linux-only, review runs anywhere. The mode and placement faces ride
+[Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes) and [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment).
 
 - **Host-native:** the binary as a service under systemd or launchd,
   BPF and performance-monitoring capabilities plus ledger write access,

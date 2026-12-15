@@ -1,7 +1,7 @@
 // R111 — the client notification face: notifications/initialized rides
 // the request channel from the client itself. The record keys the
 // client's own face and never a pair the client is not a member of.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

@@ -5,7 +5,7 @@
 // pid call never vanishes behind another call's park. The absorbed
 // row's evidence also records the copy's OWN peer, so the ledger
 // carries the absorbed observation's channel face.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_ledger::now_rfc3339;

@@ -6,7 +6,7 @@
 // and the unchanged sibling stays silent. An ambiguous group (a face
 // absent, or a repeated identity within one side) folds to the C121/
 // C122 session keys instead of hiding a sibling's drift. Singleton
-// groups keep the per-server key. Spec: docs/spec.md#9-operator-cli.
+// groups keep the per-server key. Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 fn tools_row(
     id: u64,

@@ -3,7 +3,7 @@
 // queue and keeps the canary counter current. The sample's ppid is 0;
 // lineage resolves userspace-side (P003) — the in-probe fork feed is
 // parked with its tracked kernel receipts.
-// Spec: docs/spec.md#5-collectors.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 #![no_std]
 #![no_main]
 

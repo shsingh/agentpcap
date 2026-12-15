@@ -1,5 +1,5 @@
 // L004 — ledger access is logged: an adjacent append-only access log
-// records actor, time and scope per read. Spec §7.
+// records actor, time and scope per read. [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 
 use agentpcap_ledger::{LedgerReader, LedgerWriter};
 use serde_json::json;

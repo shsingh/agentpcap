@@ -2,7 +2,7 @@
 // the userspace resolves the parent through the /proc scan with a TTL
 // cache. The in-probe fork feed is parked (kernel receipts in the
 // tracked issue); the alpha1 lineage is userspace-side.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use agentpcap_collector::{resolve_parent, ParentCache};
 use std::process::{Command, Stdio};

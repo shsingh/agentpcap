@@ -2,7 +2,7 @@
 // `budget` keys (the newest), so a service that runs for weeks never
 // grows memory with its history. A key evicted from the window
 // appends again; a key inside it still refuses.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication (ADR-0007 2.1).
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication) (ADR-0007 2.1).
 
 use agentpcap_ledger::{LedgerError, LedgerWriter};
 use serde_json::json;

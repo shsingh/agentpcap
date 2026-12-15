@@ -113,7 +113,7 @@ cargo +nightly build --target bpfel-unknown-none -Zbuild-std=core --release
 
 - **Verify a release binary before running it**: every release asset
   carries SLSA v1.0 provenance
-  ([spec §17.1](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)) —
+  ([Spec §17.1 — Release signing and provenance](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)) —
   `gh attestation verify <asset> -R shsingh/agentpcap` (unsigned or
   unprovable → do not run).
 
@@ -148,7 +148,7 @@ are the standing three; the wire, schema, TLS, fd, lineage and ring
 records carry their own numbers next to them.
 
 Release signing and provenance are **normative in the specification**
-([§17.1](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)), not an ADR: the tag is signed, every release asset carries SLSA v1.0
+([Spec §17.1 — Release signing and provenance](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)), not an ADR: the tag is signed, every release asset carries SLSA v1.0
 provenance, and the workflow refuses a tag without its committed gate
 report.
 
@@ -217,7 +217,7 @@ see [`SECURITY.md`](SECURITY.md).
 - **Capture scope is contractual.** Attributed capture (method,
   arguments, results) is the default; the ledger records the mode that
   produced every event. Silently narrowing or widening capture is
-  review-blocking ([spec §8 Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes)).
+  review-blocking ([Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes)).
 - **No personal-infrastructure references.** This is a public repository:
   issues, PR bodies, commit messages and code carry no local paths,
   private tooling, or environment specifics — abstract wording only.

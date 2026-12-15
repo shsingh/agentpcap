@@ -1,7 +1,7 @@
 // P000 — the eBPF canary: the agentpcap probe compiles for
 // bpfel-unknown-none, loads into the build-VM kernel, attaches to the
 // write syscall path, and emits an observable marker.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

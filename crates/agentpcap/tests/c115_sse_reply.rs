@@ -3,7 +3,7 @@
 // classifier reads the event's `data` field before the JSON parse, so
 // the reply merges with its request; without the face the whole reply
 // went `unidentified` and its request ended `no-response`.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::BufRead;

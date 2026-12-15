@@ -1,4 +1,4 @@
-// C020 — the verify CLI cell (`docs/spec.md#9-operator-cli`).
+// C020 — the verify CLI cell ([Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli)).
 // verify answers the operator's tamper question: exit 0 with the
 // record count on a clean chain; exit 1 with the failure face on a
 // broken or torn ledger; the ledger never changes under verify, and

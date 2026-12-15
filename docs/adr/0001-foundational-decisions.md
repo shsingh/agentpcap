@@ -46,8 +46,9 @@ The context each choice answers:
    harness and the site live in the same public repository. The project
    is free and open-source software.
 
-These choices are recorded normatively in `docs/spec.md` (Sections 1,
-8, 10 and 17); this record carries the reasoning.
+These choices are recorded normatively in [agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification)
+([Spec §1 — Scope](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#1-scope), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes), [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment) and
+[Spec §17 — Implementation status](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#17-implementation-status)); this record carries the reasoning.
 
 ## Consequences
 

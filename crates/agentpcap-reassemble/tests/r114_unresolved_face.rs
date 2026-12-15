@@ -2,7 +2,7 @@
 // placeholder is not a session channel. A response bound through a
 // dead writer never registers `unresolved` on the session, so a later
 // notification from another dead writer cannot hijack the session's
-// capability face. Spec: docs/spec.md#6-classification.
+// capability face. Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

@@ -4,7 +4,7 @@
 // tap runs throughout in attributed mode, and the ledger carries the
 // merged session events captured at the TLS boundary: the method, the
 // arguments and the result.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::BufRead;

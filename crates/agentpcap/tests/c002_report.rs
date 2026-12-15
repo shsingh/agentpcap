@@ -1,4 +1,4 @@
-// C002 — the report CLI cell (`docs/spec.md#9-operator-cli`).
+// C002 — the report CLI cell ([Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli)).
 // report renders the sessions view from the ledger: one line per
 // session, per peer; the read logs as actor = agentpcap.report.
 // Cell ledger: tests/matrix/LEDGER.md.

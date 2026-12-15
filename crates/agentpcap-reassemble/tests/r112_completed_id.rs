@@ -3,7 +3,7 @@
 // the by-id fallback without the stale face blocking it. The
 // scenario: A completes id 1 through its pairing; B parks id 1; B's
 // dying writer needs the fallback; the bind lands on B's request.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

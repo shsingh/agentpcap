@@ -5,7 +5,7 @@
 // sample — a replaced pipe never answers a stale channel). The stdin
 // fd face never rides (it may be a terminal or /dev/null under the
 // harness): the pipe face rides a pipe the test OWNS.
-// Spec: docs/spec.md#13-evaluation-hooks.
+// Spec: [Spec §13 — Evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks).
 
 use agentpcap_collector::{
     cached_comm, resolved_pipe_channel, ChannelRetryCache, CommCache,

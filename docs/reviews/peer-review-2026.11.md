@@ -17,7 +17,7 @@ the PR that adds this document.
 | main.rs:219 | `transport=stdio-pipe` on every write, fd unchecked | Fixed in this PR: the sample now carries the write's fd; the tap resolves it through `/proc` and records only pipe-writes. |
 | main.rs:228 | `peer` names the writer, not the channel | Fixed in this PR: `peer` is the pipe's inode (`pipe:<inode>`), shared by both ends of one channel, distinct per channel. |
 | main.rs:217 | the resolved lineage is discarded | Fixed in this PR: the resolved parent rides the record's `evidence` (`lineage:parent-<ppid>`). |
-| main.rs:262 | `event=session` is not in the schema's allowed values | Fixed in this PR: unidentified records emit `unidentified` (spec §4: init, tools-list, tools-call, notify, a2a-handoff, unidentified, other). |
+| main.rs:262 | `event=session` is not in the schema's allowed values | Fixed in this PR: unidentified records emit `unidentified` ([Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema): init, tools-list, tools-call, notify, a2a-handoff, unidentified, other). |
 | collector/lib.rs:40 | the 48→144 wire change carries no ADR | Superseded: ADR-0003 (added later) covers the whole widening history 48→144→272 and governs future changes. |
 | LEDGER.md:71 | C100 green without a named run receipt | Fixed in this PR: C100 re-run on this branch with the receipt recorded in the matrix. |
 

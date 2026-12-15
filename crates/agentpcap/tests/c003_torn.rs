@@ -1,4 +1,4 @@
-// C003 — the report CLI cell (`docs/spec.md#9-operator-cli`).
+// C003 — the report CLI cell ([Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli)).
 // report refuses a torn or broken ledger loudly.
 // Cell ledger: tests/matrix/LEDGER.md.
 

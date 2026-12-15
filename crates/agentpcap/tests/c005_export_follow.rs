@@ -1,7 +1,7 @@
 // C005 — the export live follow: `export --ledger P --follow` streams
 // the segment, then the events appended after startup, and ends on the
 // stream close with a clean exit. Order is lossless across the boundary.
-// Spec: docs/spec.md#9-operator-cli, docs/spec.md#12-gate-handoff.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli), [Spec §12 — Gate handoff](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#12-gate-handoff).
 
 use std::io::{BufRead, Write};
 use std::process::{Command, Stdio};

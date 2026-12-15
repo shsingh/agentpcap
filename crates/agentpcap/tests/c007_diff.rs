@@ -3,7 +3,7 @@ use std::process::Command;
 // C007 — the diff: two report sets in, capability drift events out.
 // New tools, changed tool descriptions, removed tools and re-scoped
 // servers surface from ledger data. The read logs as actor = agentpcap.diff.
-// Spec: docs/spec.md#9-operator-cli.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 
 

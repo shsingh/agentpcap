@@ -1,4 +1,4 @@
-// The agentpcap operator CLI. Normative source: `docs/spec.md#9-operator-cli`.
+// The agentpcap operator CLI. Normative source: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 // `record` appends JSON Lines events from stdin to the ledger; `report`
 // renders the sessions view and logs the read; `export` streams the gate
 // stream; `diff` names the capability drift from two report sets; `tap`

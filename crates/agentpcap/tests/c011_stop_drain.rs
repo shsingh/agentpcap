@@ -2,7 +2,7 @@
 // breaks its loop and the drain flushes the still-pending requests
 // with the no-response face — a stop loses nothing. The cell proves
 // the unbounded tap answers SIGTERM promptly with exit success.
-// Spec: docs/spec.md#10-deployment.
+// Spec: [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment).
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};

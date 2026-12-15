@@ -2,8 +2,8 @@
 // Mc-Session-Id and MCP-Protocol-Version; the merged event's session id
 // prefers the reply-observed http-session face and the version face
 // rides the evidence even when the request's side carried none.
-// Spec: docs/spec.md#5-collectors (the Streamable HTTP MUST),
-// docs/spec.md#6-classification.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage) (the Streamable HTTP MUST),
+// [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

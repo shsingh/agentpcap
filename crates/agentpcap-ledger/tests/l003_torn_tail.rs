@@ -1,6 +1,6 @@
 // L003 — a torn tail is detectable: a truncated final line fails chain
 // verification and the writer refuses to chain from corrupt data.
-// Spec §7: plain-text, order-checked ledger; append-only.
+// [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger): plain-text, order-checked ledger; append-only.
 
 use agentpcap_ledger::{verify_chain, LedgerWriter};
 use serde_json::json;

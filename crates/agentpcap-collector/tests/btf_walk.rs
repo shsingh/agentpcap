@@ -6,7 +6,7 @@
 // i_ino 64, i_sb 40, s_magic 96. The deref faces must name the
 // structs the receipt carries; a moved kernel face rides a new
 // receipt and the cell's face updates in the same PR that re-verify.
-// Spec: docs/spec.md#5-collector.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 
 use agentpcap_collector::btf;
 

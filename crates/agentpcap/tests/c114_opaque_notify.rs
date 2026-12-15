@@ -4,7 +4,7 @@
 // the notification carries NO content: the rebuild keeps the identity
 // faces only. The attributed-mode pair beside it proves the same wire
 // still merges normally.
-// Spec: docs/spec.md#8-modes, docs/spec.md#6-classification.
+// Spec: [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes), [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use std::io::Write;
 use std::process::{Command, Stdio};

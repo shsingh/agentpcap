@@ -8,7 +8,7 @@ title: "Recipe 13 — See the A2A handoff face"
 
 **Problem.** Agent-to-agent handoffs ride the same host. The ledger names the class.
 
-**Solution.** No extra flag: the classifier answers the wired method face. An exchange whose frames carry `message/send` (the A2A class per [Section 6](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification)) lands through the same tap.
+**Solution.** No extra flag: the classifier answers the wired method face. An exchange whose frames carry `message/send` (the A2A class per [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification)) lands through the same tap.
 
 **Expected output (real run).** The walk exchanged two `message/send` frames; the event reads `a2a-handoff`:
 

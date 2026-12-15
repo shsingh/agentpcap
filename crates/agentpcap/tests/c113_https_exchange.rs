@@ -4,7 +4,7 @@
 // response too. The boundary admits the framing face, the userspace
 // classifier trims to the body's first brace, and the ledger carries
 // the tools-call the framing would otherwise swallow.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::BufRead;

@@ -2,7 +2,7 @@
 // notifications inside one second ride distinct observation numbers,
 // so both land in the ledger (the writer refuses replays, not
 // repeated observations).
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

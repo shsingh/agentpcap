@@ -1,7 +1,7 @@
 // C010 — the value face: a trailing `--source` is misuse, exit 2
 // before the ledger opens. The mistyped ingest never records the
 // wrong capture path.
-// Spec: docs/spec.md#9-operator-cli.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};

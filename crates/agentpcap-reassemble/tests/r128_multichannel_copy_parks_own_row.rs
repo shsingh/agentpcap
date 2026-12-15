@@ -5,7 +5,7 @@
 // absorb's channel face refuses it: it parks its own unresolved row
 // beside the first's pending. The same-pid face is not fool proof; the
 // channel face is.
-// Spec: docs/spec.md#7-the-flow-ledger (the never-narrows face).
+// Spec: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger) (the never-narrows face).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use agentpcap_events::Mode;

@@ -1,6 +1,6 @@
 //! The reassembler: a userspace state machine that turns the classified
 //! frame stream into session events. Normative sources: spec
-//! `docs/spec.md#6-classification` and `docs/spec.md#4-event-record-schema`
+//! [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification) and [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema)
 //! (one event record per session event; the record carries the method,
 //! the arguments, and the result).
 //!
@@ -42,7 +42,7 @@
 //! Mode. The reassembler is mode-agnostic: in opaque mode the tap feeds
 //! already-stripped payloads, and the merged payload stays the record's
 //! only content face. The schema note rides the tap's slice
-//! (`docs/spec.md#8-modes`): `cap_fingerprint` is absent in opaque mode
+//! ([Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes)): `cap_fingerprint` is absent in opaque mode
 //! without plaintext.
 
 use agentpcap_events::{Event, Verdict};

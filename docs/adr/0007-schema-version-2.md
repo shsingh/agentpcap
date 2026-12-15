@@ -1,6 +1,6 @@
 # 0007 — Schema version 2.0: the session-event record face
 
-Status: accepted (extends the event record schema, [spec section 4](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema))
+Status: accepted (extends the event record schema, [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema))
 
 ## Context
 

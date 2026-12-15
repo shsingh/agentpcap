@@ -1,5 +1,5 @@
-// C021 — the bounded-read cells (`docs/spec.md#9-operator-cli`,
-// `docs/spec.md#7-the-flow-ledger`).
+// C021 — the bounded-read cells ([Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli),
+// [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
 // Every face that reads a ledger or an ingest line carries the record
 // ceiling: the record ingest answers the misuse face on an oversized
 // stdin line before anything over the window allocates; the operator
