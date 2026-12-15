@@ -1,5 +1,5 @@
 // L005 — the schema contract: every record carries `schema_version`,
-// and the ledger format pins it. Spec §4: the event record is the
+// and the ledger format pins it. [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema): the event record is the
 // interface contract; the field `schema_version` MUST be present.
 
 use agentpcap_ledger::LedgerWriter;

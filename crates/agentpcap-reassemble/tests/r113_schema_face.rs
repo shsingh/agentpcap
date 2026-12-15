@@ -1,7 +1,7 @@
 // R113 — the schema face and the flush time face (ADR-0007): the
 // reassembled records carry schema_version 2.1, and the flush face
 // stamps the request's observation time, never the capture window's
-// end. Spec: docs/spec.md#4-event-record-schema.
+// end. Spec: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

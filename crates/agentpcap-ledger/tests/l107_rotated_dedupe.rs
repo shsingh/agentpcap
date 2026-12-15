@@ -1,7 +1,7 @@
 // L107 — the dedupe promise survives rotation and reopening: a key an
 // earlier (rotated) segment holds refuses again after `rotate()` and a
 // fresh `create()`, while a distinct key lands in the new segment.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_ledger::{LedgerError, LedgerWriter};
 use serde_json::json;

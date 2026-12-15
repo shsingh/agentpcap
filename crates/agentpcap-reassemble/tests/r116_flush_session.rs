@@ -3,7 +3,7 @@
 // (pipe-pair face with the fingerprint), never a raw channel that
 // reads as a separate face. Two pairs on one channel is honest
 // ambiguity: the raw channel face answers.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

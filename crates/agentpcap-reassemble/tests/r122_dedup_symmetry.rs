@@ -3,7 +3,7 @@
 // send face) binds once — the duplicate check and the completed face
 // both compare the PROBE-FACE-SELECTED requester, so the second copy
 // drops and no extra orphan-response rides.
-// Spec: docs/spec.md#6-classification (ADR-0005 direction faces).
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification) (ADR-0005 direction faces).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

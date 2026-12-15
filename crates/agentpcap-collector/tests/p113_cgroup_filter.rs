@@ -4,7 +4,7 @@
 // hierarchies), the cell marks the allow set from that calibrated
 // face, a sample from the allowed cgroup rides, and with the marker
 // removed the same write drops while the invoke counter stays
-// current. Spec: docs/spec.md#5-collectors.
+// current. Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

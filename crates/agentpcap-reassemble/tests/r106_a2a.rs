@@ -1,6 +1,6 @@
 // R106 — the A2A face: message/send frames classify verdict `a2a` with
 // the a2a-handoff event, from protocol semantics, never a catalog.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

@@ -1,8 +1,8 @@
 // L106 — the schema faces rule (ADR-0007): the writer chains both
 // known faces (1.0 frame, 2.0 session-event) into one ledger and
 // refuses a foreign version; the chain verifies after every append.
-// Spec: docs/spec.md#4-event-record-schema,
-// docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema),
+// [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_ledger::LedgerWriter;
 use serde_json::json;

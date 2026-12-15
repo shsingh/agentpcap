@@ -6,7 +6,7 @@ use std::process::Command;
 // session would hide another session's changed tools. When one set
 // holds a same-named instance pair, the faces ride their session-id
 // keys — every distinct peer keeps its own slot. Peer review 4662429079.
-// Spec: docs/spec.md#9-operator-cli.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agentpcap"))

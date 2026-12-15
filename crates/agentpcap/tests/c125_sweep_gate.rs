@@ -5,7 +5,7 @@
 // gate never swallows a due sweep or the flush. The reassembler's own
 // expiry units ride r118 (the ttl face, the once-only face, the idle
 // session face).
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_agentpcap")

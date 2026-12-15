@@ -1,5 +1,6 @@
-// P001 — the pipe collector's userspace match contract. Spec §5 (C003) and
-// §6 (classification from protocol semantics). RED draft: the tests fail on
+// P001 — the pipe collector's userspace match contract. [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage)
+// (C003) and [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification) (classification from protocol semantics).
+// RED draft: the tests fail on
 // the `unimplemented!()` `classify_pipe_sample` body only. The alpha1 slice
 // implements the match function and turns this cell green.
 
@@ -66,7 +67,7 @@ fn p001_binary_payload_is_other() {
 
 // P001.6 — JSON that carries a "jsonrpc" key but none of the named MCP
 // method shapes is agent-shaped without MCP framing: the verdict is
-// agent-unidentified (spec §6: the classifier binds evidence, not a catalog).
+// agent-unidentified ([Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification): the classifier binds evidence, not a catalog).
 #[test]
 fn p001_json_without_mcp_method_is_agent_unidentified() {
     let d = classify_pipe_sample(

@@ -3,7 +3,7 @@
 // (b) `--duration 0` is the service face: the capture outlives the
 //     alpha1 default's 60 seconds (a deployed unit never stops
 //     capturing at the CLI default). The cell runs its wait once.
-// Spec: docs/spec.md#9-operator-cli.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};

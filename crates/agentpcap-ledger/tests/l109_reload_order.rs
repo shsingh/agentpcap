@@ -2,7 +2,7 @@
 // first, the active file LAST, so the window trim keeps the keys the
 // live capture wrote most recently. The replay face protects recent
 // events, never stale ones.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication (ADR-0008).
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication) (ADR-0008).
 
 use agentpcap_ledger::{LedgerError, LedgerWriter};
 use serde_json::json;

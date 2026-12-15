@@ -4,7 +4,7 @@
 // socket, and the tap runs throughout. The ledger carries the merged
 // session events with the tcp transport, the canonical five-tuple face
 // and the reassembled init fingerprint.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#6-classification.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::{BufRead, BufReader, Write};

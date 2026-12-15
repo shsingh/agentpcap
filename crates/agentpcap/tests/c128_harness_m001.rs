@@ -5,7 +5,7 @@
 // ratio); the baselines (the header-heuristic class and the active
 // probe) ride the receipt's own table. The cell asserts the
 // receipt-shape and the verdict-formula faces — never a bent number.
-// Spec: docs/spec.md#13-evaluation-hooks.
+// Spec: [Spec §13 — Evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks).
 use std::process::Command;
 
 fn bin() -> &'static str {

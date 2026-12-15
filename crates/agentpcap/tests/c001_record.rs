@@ -1,4 +1,4 @@
-// C001 — the record CLI cell (`docs/spec.md#9-operator-cli`).
+// C001 — the record CLI cell ([Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli)).
 // record: JSON Lines on stdin append to the ledger, chain intact.
 // Cell ledger: tests/matrix/LEDGER.md.
 

@@ -21,7 +21,7 @@ agentpcap diff --before last-week.jsonl --after this-week.jsonl
 
 **Expected output.** The report answers the who/what/when face ([recipe 5](recipes-05-report-sessions.qmd) shows the session record). The diff answers the change face ([recipe 6](recipes-06-capability-drift.qmd) shows the drift event). A clean week emits no drift lines and the review carries that silence as evidence.
 
-**See also.** [Governance](governance.qmd), [Design](design.qmd), the [Section 9 CLI contract](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
+**See also.** [Governance](governance.qmd), [Design](design.qmd), the [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 ---
 

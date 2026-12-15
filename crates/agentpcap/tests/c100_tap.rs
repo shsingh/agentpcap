@@ -6,7 +6,7 @@
 // tap on the host's pipe traffic, and an id another cell parks would
 // make the reassembler's bind ambiguous. Both surface in the report
 // with the right verdicts and the attributed mode.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#9-operator-cli.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::Write;

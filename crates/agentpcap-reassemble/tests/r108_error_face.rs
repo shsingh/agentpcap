@@ -1,6 +1,6 @@
 // R108 — the error face: a matched JSON-RPC error response keeps its
 // error object in the merged payload and carries the error-response
-// evidence. Spec: docs/spec.md#4-event-record-schema
+// evidence. Spec: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema)
 // (capture scope never narrows silently).
 
 use agentpcap_events::Mode;

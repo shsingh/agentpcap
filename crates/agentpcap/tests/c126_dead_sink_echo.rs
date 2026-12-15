@@ -14,7 +14,7 @@
 // row's evidence carries `echo-copy-absorbed` so the ledger keeps the
 // second observation's receipt — capture loss degrades the ledger, it
 // never silently narrows.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_agentpcap")

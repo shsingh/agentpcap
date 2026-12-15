@@ -1,6 +1,6 @@
 // L006 — the event record contract: required fields present, `mode` and
 // `verdict` constrained to the spec enumerations, `schema_version` pinned.
-// Spec: docs/spec.md#4-event-record-schema.
+// Spec: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 
 use agentpcap_events::{Event, Mode, Verdict};
 

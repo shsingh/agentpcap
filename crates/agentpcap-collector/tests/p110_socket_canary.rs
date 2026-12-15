@@ -3,7 +3,7 @@
 // captures) on the build-VM kernel, and the exit face's invoke counter
 // reads back greater than in-process after the test writes a JSON-RPC
 // line over a loopback TCP socket.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

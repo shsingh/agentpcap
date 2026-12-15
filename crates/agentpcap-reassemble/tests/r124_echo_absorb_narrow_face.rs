@@ -9,7 +9,7 @@
 // past the bucket keys its own row. The lookup rides a short-lived
 // index keyed (transport, body hash): the parked request's hash
 // computed once at its park, never re-serialized in the walk.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_ledger::now_rfc3339;

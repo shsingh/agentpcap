@@ -2,7 +2,7 @@
 // The writer refuses an oversized record at append: the write face and
 // the chain check share MAX_RECORD_BYTES, so a record the write face
 // accepts can never be a record the reopen or the verify face refuses.
-// Spec: docs/spec.md#7-the-flow-ledger.
+// Spec: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use agentpcap_ledger::{LedgerWriter, MAX_RECORD_BYTES};

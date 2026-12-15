@@ -4,7 +4,7 @@
 // neither pipe nor socket traffic; the tap drops it with its skip
 // evidence and never feeds a channel-less frame. A pipe fd that died
 // inside the pop window keeps the honest race fallback (ADR-0004).
-// Spec: docs/spec.md#5-collectors; cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage); cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::BufRead;
 use std::process::{Command, Stdio};

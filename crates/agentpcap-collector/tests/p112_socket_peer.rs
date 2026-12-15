@@ -2,7 +2,7 @@
 // `/proc` to the connection's socket inode, the inode names the
 // connection in `/proc/net/tcp`, and the peer is the canonical sorted
 // endpoint pair identical for both directions of one connection
-// (ADR-0005). Spec: docs/spec.md#5-collectors.
+// (ADR-0005). Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 
 use agentpcap_collector::resolve_socket_peer;
 use std::io::{Read, Write};

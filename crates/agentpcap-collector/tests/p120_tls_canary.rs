@@ -1,6 +1,6 @@
 // P120 — the TLS canary: the uprobe attaches the host libssl's
 // SSL_write, and after the python TLS fixture's send the counter moves
-// in-process. Spec: docs/spec.md#8-modes.
+// in-process. Spec: [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::{BufRead, BufReader};

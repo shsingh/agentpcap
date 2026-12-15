@@ -2,7 +2,7 @@
 // no MCP or A2A protocol semantics records verdict agent-unidentified,
 // from the protocol semantics, never a catalog. The event face stays
 // `unidentified`.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

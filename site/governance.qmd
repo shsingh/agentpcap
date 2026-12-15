@@ -45,14 +45,15 @@ and are superseded only by newer ones.
 
 Most slices are leaf-sized — the issue plus its linked spec sections are
 the design record. Release signing and provenance are
-[normative in the specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance),
-the release-signing section, not an ADR.
+normative in the specification
+([Spec §17.1 — Release signing and provenance](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)),
+not an ADR.
 
 ## Supply chain: SLSA provenance and attestation
 
 Every release asset carries **SLSA build provenance**, generated keylessly
 in-job by GitHub Artifact Attestations
-([the specification's release-signing section](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)):
+([Spec §17.1 — Release signing and provenance](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)):
 Sigstore-signed, bound to this repository's OID issuer, published to the
 public attestation log. The build configuration is Build Level 2
 (ephemeral, source-declared, hosted runners); Build Level 3 arrives when
@@ -108,7 +109,7 @@ inside an MIT project when their notices travel with them.
 ## Specification governance
 
 The canonical specification is
-[`docs/spec.md`](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md)
+[agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification)
 in the mmark dialect; CI renders it to text, HTML and PDF on every
 source push. The event schema and the ledger format are the interface
 contract; incompatible changes bump `schema_version` and carry a

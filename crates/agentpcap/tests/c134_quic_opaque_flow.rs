@@ -1,5 +1,5 @@
-// C134 — the QUIC opaque-flow CLI cell (`docs/spec.md#5-collectors`.
-// Spec section 5 carries "QUIC and HTTP/3 (SHOULD): opaque-mode flow
+// C134 — the QUIC opaque-flow CLI cell ([Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
+// The linked section carries "QUIC and HTTP/3 (SHOULD): opaque-mode flow
 // records with transport features only." The cell drives a REAL QUIC
 // exchange (an aioquic server and client over UDP, RFC 9000 stack) and
 // asserts the ledger rows answer `transport: quic` with the long-header

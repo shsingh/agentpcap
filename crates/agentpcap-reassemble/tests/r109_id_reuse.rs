@@ -1,7 +1,7 @@
 // R109 — the id-reuse face: one client parks the same id on two
 // channels (two child servers). Both requests stay preserved; a
 // response that names the id ambiguously orphans honestly; the flush
-// recovers both captures. Spec: docs/spec.md#6-classification.
+// recovers both captures. Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

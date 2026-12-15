@@ -3,7 +3,7 @@
 // (never an arbitrary pair); (2) a dying writer's by-id fallback after
 // the initialize binds carries the BOUND session's face - its
 // fingerprint and protocol version ride, never a separate raw face.
-// Spec: docs/spec.md#6-classification.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

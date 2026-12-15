@@ -1,6 +1,6 @@
 // L001 — the prev-hash chain recomputes: each line's `prev` equals the
 // truncated SHA-256 (16 hex chars) of the previous line; the first line
-// carries an empty `prev`. Spec: docs/spec.md#7-the-flow-ledger.
+// carries an empty `prev`. Spec: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 
 use agentpcap_ledger::{verify_chain, LedgerWriter};
 use serde_json::json;

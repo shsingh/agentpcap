@@ -1,6 +1,6 @@
 // L110 — the privacy face: the ledger file carries captured arguments
 // and results and rides owner-only (mode 0600), create or append alike.
-// Spec: docs/spec.md#4-event-record-schema (the ledger is the
+// Spec: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema) (the ledger is the
 // operator's read surface, never a shared one).
 
 use agentpcap_ledger::LedgerWriter;

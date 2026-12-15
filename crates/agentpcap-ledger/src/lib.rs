@@ -1,6 +1,6 @@
 //! The agentpcap ledger: JSON Lines, append-only, `prev`-hash chained.
 //!
-//! Normative source: `docs/spec.md#7-the-flow-ledger`.
+//! Normative source: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 //!
 //! Hash rule: `prev` is the first 16 hex digits of the SHA-256 of the
 //! previous record body, without the trailing newline. The first record

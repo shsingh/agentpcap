@@ -1,6 +1,6 @@
 // R103 — the tools-call session event: tool_name carries the request's
 // params.name; the result text rides the merged payload.
-// Spec: docs/spec.md#6-classification, docs/spec.md#4-event-record-schema.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification), [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

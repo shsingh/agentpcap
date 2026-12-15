@@ -6,7 +6,7 @@
 // deterministically gone at the pop and the wire face answers. The
 // harness frame rides argv (no shell quoting face); the marker rides
 // its own argv (the run-unique face).
-// Spec: docs/spec.md#6-classification (the metadata faces never lead
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification) (the metadata faces never lead
 // a verdict; the comm face rides evidence).
 
 fn bin() -> &'static str {

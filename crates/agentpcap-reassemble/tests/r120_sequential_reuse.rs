@@ -3,7 +3,7 @@
 // share a dedupe key — a consumer of `dedup` mistakes separate calls
 // for copies of each other. The keys carry the observation moment
 // (ADR-0008), so the second exchange keys its own event.
-// Spec: docs/spec.md#6-classification (ADR-0008 dedupe-key faces).
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification) (ADR-0008 dedupe-key faces).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

@@ -4,8 +4,7 @@ Status: accepted
 
 ## Context
 
-The QUIC relabel ([`docs/spec.md#5-collectors`](../spec.md#5-collectors-and-transport-coverage), the spec
-section 5 SHOULD face) checks a long header's bounds against the datagram's
+The QUIC relabel (the [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage) SHOULD face) checks a long header's bounds against the datagram's
 own size: a truncated capture must not fail a complete header, and a
 coalesced datagram can ride more packets behind its first. The kernel
 sample's `len` field carried the CAPTURED bytes only — the probe copies a

@@ -2,7 +2,7 @@
 // loopback TCP socket rides the `sock_events` queue with its payload
 // intact; the userspace reads its own sample back. ADR-0005: the class
 // comes from the map, the wire keeps the 272-byte face.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};

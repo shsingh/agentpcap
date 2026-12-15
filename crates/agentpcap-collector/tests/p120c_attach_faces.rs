@@ -3,7 +3,7 @@
 // (OpenSSL 3.0's writer the host ssl module rides through). The
 // python TLS exchange runs; whichever counter moves names the live
 // face, and a flat pair pins the libssl-specific attach cause.
-// Spec: docs/spec.md#8-modes.
+// Spec: [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};

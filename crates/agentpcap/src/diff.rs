@@ -1,5 +1,5 @@
 // The diff: two report sets in, capability drift events out. Normative
-// source: `docs/spec.md#9-operator-cli`. The drift surfaces from ledger
+// source: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli). The drift surfaces from ledger
 // data only: new tools, changed tool descriptions, removed tools and
 // re-scoped servers (the capability fingerprint change), never from
 // decryption and never from a scan.

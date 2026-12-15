@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # The Streamable-HTTP-shaped TLS fixture for the TLS-boundary cells.
-# Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+# Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 #
 #   server mode: python3 mcp-tls.py server <port>  - one TLS JSON-RPC
 #   exchange, answering initialize and tools/call on the wrapped

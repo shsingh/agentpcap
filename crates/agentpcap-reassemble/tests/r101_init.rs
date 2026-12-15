@@ -1,7 +1,7 @@
 // R101 — the init session event: the initialize request and its result
 // merge into one record; the capability fingerprint hashes the result's
 // capabilities by the ledger hash rule; protocolVersion rides evidence.
-// Spec: docs/spec.md#6-classification, docs/spec.md#4-event-record-schema.
+// Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification), [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{capability_fingerprint, Frame, Reassembler};

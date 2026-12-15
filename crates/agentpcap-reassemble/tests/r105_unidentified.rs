@@ -1,7 +1,7 @@
 // R105 — unidentified-flow events as first-class records: an orphan
 // response (no pending request), the unframed shape, and the burst
 // cadence evidence. The absence of MCP-Protocol-Version never
-// produces the verdict by itself. Spec: docs/spec.md#6-classification.
+// produces the verdict by itself. Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

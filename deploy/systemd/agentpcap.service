@@ -1,6 +1,6 @@
 # agentpcap.service — the host-native placement.
 #
-# Spec: docs/spec.md#10-deployment. The service runs non-root with the
+# Spec: [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment). The service runs non-root with the
 # ambient capability set the tap needs and nothing more: CAP_BPF and
 # CAP_PERFMON for the eBPF probe loads, CAP_DAC_READ_SEARCH for the
 # /proc reads, and the ledger write access rides the state directory.

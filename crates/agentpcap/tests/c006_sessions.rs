@@ -2,7 +2,7 @@
 // from the ledger per peer and per server: the tools discovered, the
 // capability fingerprints, the invocation counts, transport, mode; the
 // read lands in the access log as actor = agentpcap.report.
-// Spec: docs/spec.md#9-operator-cli.
+// Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 use std::io::Write;
 use std::process::{Command, Stdio};

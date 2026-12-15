@@ -1,7 +1,7 @@
 // P002 — the pipe emit path: the probe pushes one pipe sample per
 // system write into the `pipe-events` queue; the userspace pops the
 // sample of its own writer. Wire cap: 32 payload bytes.
-// Spec: docs/spec.md#5-collectors. Cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage). Cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::Write;
 use std::time::{Duration, Instant};

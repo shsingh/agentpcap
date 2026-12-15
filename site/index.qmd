@@ -20,7 +20,7 @@ gateway in the path.
 
 ## Measured budgets
 
-The six [evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks)
+The six [Spec §13 — Evaluation hooks](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#13-evaluation-hooks)
 measurements post as the budgets [ADR-0002](https://github.com/shsingh/agentpcap/blob/main/docs/adr/0002-release-gates.md)
 binds. Every number links its receipt from the
 [`2026.01` gate](https://github.com/shsingh/agentpcap/blob/main/releases/2026.01.md).
@@ -73,7 +73,7 @@ capabilities, when.
 ## Status
 
 Early development, specification-first. The canonical specification is
-[`docs/spec.md`](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md)
+[agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification)
 and renders in CI. The implementation builds to it in Rust with eBPF
 via aya. The `2026.01-rc1` evaluation gate shipped on 2026-12-01.
 The `2026.01` general-availability gate shipped: the table above holds

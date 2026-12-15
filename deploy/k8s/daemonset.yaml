@@ -1,6 +1,6 @@
 # deploy/k8s/daemonset.yaml — the cluster-native placement.
 #
-# Spec: docs/spec.md#10-deployment. The identical binary per node,
+# Spec: [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment). The identical binary per node,
 # node-scoped visibility of the node's agent pods, a hostPath for the
 # node ledger. The capability set matches the systemd face exactly and
 # the image carries its own documented set (deploy/k8s/Containerfile).

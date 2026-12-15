@@ -15,7 +15,7 @@ Records carry three states:
 - **superseded** — a later record replaces it; the record names its
   successor.
 
-The specification ([`docs/spec.md`](../spec.md)) carries the normative
+The specification ([agentpcap — Product Specification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#agentpcap--product-specification)) carries the normative
 behaviour. ADRs carry the reasoning behind the choices the
 specification fixes — why the read-only invariant, why the language,
 why the licence posture — so the next reader gets the argument and not

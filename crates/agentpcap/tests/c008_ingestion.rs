@@ -2,8 +2,8 @@
 // rides the ledger through `record`, carries the stamped capture path
 // (`source = export` where the feed names none), and a doubled event
 // skips with the dedupe key - no doubled records for covered flows.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication,
-// docs/spec.md#9-operator-cli.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication),
+// [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 use std::io::Write;
 use std::process::{Command, Stdio};

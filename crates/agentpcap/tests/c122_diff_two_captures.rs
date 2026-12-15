@@ -7,7 +7,7 @@ use std::process::Command;
 // the name appears in both sets — the fallback keys never pair across
 // captures, and the diff would report everything added/removed while
 // losing the changed descriptions and the capability fingerprints.
-// Peer review finding 4662904887. Spec: docs/spec.md#9-operator-cli.
+// Peer review finding 4662904887. Spec: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli).
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agentpcap"))

@@ -3,7 +3,7 @@
 // fd-unresolved copy must not erase the park's slot — the copy still
 // finds its own park and absorbs exactly once. A wholesale sweep clear
 // makes the copy park again, and the ledger records one call twice.
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_ledger::now_rfc3339;

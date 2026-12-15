@@ -13,7 +13,7 @@ re-uses or references, and states what terms each carries.
   text lands under `licenses/third-party/` with a change statement.
 - **Technique re-use**: no copyright attaches to a technique. The
   specification names the provenance of each re-used capture mechanism
-  (`docs/spec.md`, Section 3).
+  ([Spec §3 — Architecture](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#3-architecture)).
 
 MIT and Apache-2.0 are both permissive licences. Code under Apache-2.0
 may be redistributed inside an MIT-licensed project when its notice,

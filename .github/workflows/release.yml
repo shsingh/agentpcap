@@ -1,5 +1,5 @@
 # SLSA provenance and signed releases are normative in the spec:
-# docs/spec.md#171-release-signing-and-provenance (§17.1)
+# [Spec §17.1 — Release signing and provenance](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#171-release-signing-and-provenance)
 
 name: release
 

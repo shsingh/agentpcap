@@ -5,7 +5,7 @@
 // separately from the peer lookup, the transport stays `udp`, and the
 // QUIC detection runs without a connected peer. The TCP listener face
 // keeps its skip (a listener names no connection).
-// Spec: docs/spec.md#5-collectors.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage).
 
 use agentpcap_collector::resolve_socket_peer;
 use std::net::UdpSocket;

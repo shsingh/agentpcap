@@ -3,7 +3,7 @@
 // tap records NO half-boundary rows (a receive face without its send
 // face), the pending map stays empty, and the tap survives with the
 // pipe and socket faces.
-// Spec: docs/spec.md#5-collectors, ADR-0006; cell ledger: tests/matrix/LEDGER.md.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), ADR-0006; cell ledger: tests/matrix/LEDGER.md.
 
 use std::io::BufRead;
 use std::process::{Command, Stdio};

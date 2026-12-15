@@ -2,7 +2,7 @@
 // no-response face once at the sweep and then leaves the pending map;
 // the idle session follows. The deployed service never grows its
 // in-memory faces without limit (ADR-0008).
-// Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_events::Mode;
 use agentpcap_reassemble::{Frame, Reassembler};

@@ -1,4 +1,4 @@
-//! The event record. Normative source: `docs/spec.md#4-event-record-schema`.
+//! The event record. Normative source: [Spec §4 — Event record schema](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#4-event-record-schema).
 //! The schema is the project's interface contract; both deployment
 //! topologies emit it identically.
 

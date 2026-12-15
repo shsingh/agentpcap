@@ -2,9 +2,10 @@
 //!
 //! The eBPF probe (`syscalls:sys_enter_write` plus `sys_enter_writev`)
 //! pushes one [`PipeSample`] per system write into the `pipe-events`
-//! queue. This crate holds the userspace half of spec docs/spec.md
-//! section 5: the wire format and the verdict decision for one sample,
-//! and section 6: the classification.
+//! queue. This crate holds the userspace half of
+//! [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage):
+//! the wire format and the verdict decision for one sample, and
+//! [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 pub mod btf;
 

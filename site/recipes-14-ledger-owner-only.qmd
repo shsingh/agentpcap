@@ -21,7 +21,7 @@ stat -c "%a %U %G %n" /var/lib/agentpcap /var/lib/agentpcap/ledger.jsonl
 600 agentpcap agentpcap /var/lib/agentpcap/ledger.jsonl
 ```
 
-**Discussion.** The review subcommands read the ledger; the read never widens the file mode ([Section 7](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
+**Discussion.** The review subcommands read the ledger; the read never widens the file mode ([Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger)).
 
 ---
 

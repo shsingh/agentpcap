@@ -8,7 +8,7 @@ use std::io::Write as _;
 // bound to another ledger's path refuses with the planted file
 // byte-identical. A bare-name spelling binds only through the spelling
 // as written — the narrowed face rides the two bare-name cells below.
-// Spec: docs/spec.md#7-the-flow-ledger.
+// Spec: [Spec §7 — The flow ledger](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#7-the-flow-ledger).
 // Cell ledger: tests/matrix/LEDGER.md.
 
 use agentpcap_ledger::{log_access, LedgerWriter};

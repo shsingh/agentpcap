@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   dev.agentpcap.plist - the workstation review build's launchd template.
-  Spec: docs/spec.md#10-deployment. The eBPF collectors are Linux-only;
+  Spec: [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment). The eBPF collectors are Linux-only;
   the launchd face serves the review subcommands (record, report,
   export, diff) on the workstation and carries the operator's own
   ledger path. The template is a document the workstation review build

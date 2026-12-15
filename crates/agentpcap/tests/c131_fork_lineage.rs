@@ -4,7 +4,7 @@
 // completion faces (issue #55) pin the cell's OWN spawned child —
 // its write rides the map, and the ledger row for the child's frame
 // carries fork-feed-stamp plus lineage:parent-<test pid>.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 //
 // The ring wake face rides a run-dependent stick on this kernel (the

@@ -24,7 +24,7 @@ agentpcap record: the dedupe skipped event 7: the event's dedup key already ride
 agentpcap record: 4 record(s) -> /tmp/review.jsonl
 ```
 
-**Discussion.** `record` reads JSON Lines events from stdin (it runs no collectors). `--source` takes a string face name (`export`, `build-reuse`); the record's `source` field names the capture path ([Section 11](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)). Without the flag, the input must carry `source` itself.
+**Discussion.** `record` reads JSON Lines events from stdin (it runs no collectors). `--source` takes a string face name (`export`, `build-reuse`); the record's `source` field names the capture path ([Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication)). Without the flag, the input must carry `source` itself.
 
 ---
 

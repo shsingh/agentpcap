@@ -1,4 +1,4 @@
-// The report's sessions view. Normative source: `docs/spec.md#9-operator-cli`:
+// The report's sessions view. Normative source: [Spec §9 — Operator CLI](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#9-operator-cli):
 // one line per session, per peer and per server — the tools discovered,
 // the capability fingerprints, the invocation counts, transport and mode.
 

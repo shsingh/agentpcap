@@ -5,7 +5,7 @@
 // window, exits mid-window, and the tap's exit receipt answers the
 // surviving pairs (the tap's own spawn pair) without the dead child's
 // pair.
-// Spec: docs/spec.md#5-collectors, docs/spec.md#8-modes.
+// Spec: [Spec §5 — Collectors and transport coverage](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#5-collectors-and-transport-coverage), [Spec §8 — Modes](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#8-modes).
 // Cell ledger: tests/matrix/LEDGER.md.
 //
 // The ring wake face and the first-insert stick ride a

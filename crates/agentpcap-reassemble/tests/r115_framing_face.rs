@@ -1,7 +1,7 @@
 // R115 — the framing face: the verdict requires valid JSON-RPC
 // framing. A frame with a broken `jsonrpc` member never receives
 // `mcp` or `a2a` from its method name, in the merged record, on the
-// flush face, or on notifications. Spec: docs/spec.md#6-classification.
+// flush face, or on notifications. Spec: [Spec §6 — Classification](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#6-classification).
 
 use agentpcap_events::{Mode, Verdict};
 use agentpcap_reassemble::{Frame, Reassembler};

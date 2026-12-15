@@ -6,7 +6,7 @@
 // user via setpriv's ambient capabilities; the ledger's records bind a
 // pair face for the foreign-user processes. The VM gate runs it as
 // root.
-// Spec: docs/spec.md#10-deployment (deploy/README.md, the capability table).
+// Spec: [Spec §10 — Deployment](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#10-deployment) (deploy/README.md, the capability table).
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;

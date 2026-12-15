@@ -1,6 +1,6 @@
 // L105 — the coexistence dedupe at the writer: a record whose `dedup`
 // key already rides the ledger refuses the append; the chain stays
-// intact and the count does not move. Spec: docs/spec.md#11-coexistence-and-flow-deduplication.
+// intact and the count does not move. Spec: [Spec §11 — Coexistence and flow deduplication](https://github.com/shsingh/agentpcap/blob/main/docs/spec.md#11-coexistence-and-flow-deduplication).
 
 use agentpcap_ledger::LedgerWriter;
 use serde_json::json;
